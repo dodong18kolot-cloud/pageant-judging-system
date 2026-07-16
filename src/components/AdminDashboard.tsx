@@ -6,7 +6,6 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, getDBData, saveDBData, addAuditLog, initializeDB } from '@/utils/db';
 import { showSuccess, showError } from '@/utils/toast';
-import { SchemaDocumentation } from './SchemaDocumentation';
 import { RankingsTab } from './RankingsTab';
 import { ContestantsTab } from './ContestantsTab';
 import { JudgesTab } from './JudgesTab';
@@ -344,14 +343,13 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
           {/* Tab 4: Criteria Management Formulas */}
           <TabsContent value="criteria" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              <div className="lg:col-span-8 space-y-6">
+              <div className="lg:col-span-8">
                 <CriteriaTab 
                   criteria={criteria}
                   onWeightChange={handleCriteriaWeightChange}
                   onSaveWeights={handleSaveCriteriaWeights}
                   onSetPrimaryCriteria={handleSetPrimaryCriteria}
                 />
-                <SchemaDocumentation />
               </div>
 
               <div className="lg:col-span-4 space-y-6">
