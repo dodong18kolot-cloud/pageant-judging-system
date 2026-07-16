@@ -5,8 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { User, Contestant, Criteria, Score, Submission } from '@/utils/db';
-import { Trophy, BarChart, Presentation } from 'lucide-react';
-import { ResponsiveContainer, BarChart as RechartsBarChart, Bar, XAxis, YAxis, Tooltip, Cell } from 'recharts';
+import { Trophy } from 'lucide-react';
 
 interface RankingsTabProps {
   contestants: Contestant[];
@@ -89,70 +88,8 @@ export const RankingsTab = ({
 
   const list = calculateRankings();
 
-  // Prepare data format specifically for Recharts Bar Chart
-  const chartData = list.map(item => ({
-    name: `#${item.contestant.number} ${item.contestant.name.split(' ')[0]}`,
-    score: item.averageWeightedScore,
-    fullName: item.contestant.name
-  }));
-
-  // Palette of beautiful rich purple-indigo colors for bars
-  const colors = [
-    '#6366f1', '#818cf8', '#a5b4fc', '#c7d2fe', '#e0e7ff',
-    '#4f46e5', '#4338ca', '#3730a3', '#312e81', '#1e1b4b'
-  ];
-
   return (
     <div className="space-y-6">
-      {/* Top Graphic Interactive Analytics Panel */}
-      {list.length > 0 && (
-        <Card className="shadow-lg border-2 border-indigo-500/10 overflow-hidden">
-          <CardHeader className="bg-indigo-950 text-white flex flex-row items-center justify-between">
-            <div>
-              <CardTitle className="text-lg flex items-center gap-2">
-                <BarChart className="h-5 w-5 text-indigo-400" /> Dynamic Score Analytics Visualizer
-              </CardTitle>
-              <CardDescription className="text-indigo-200">
-                Real-time chart display comparing candidates average weighted percentages.
-              </CardDescription>
-            </div>
-            <Presentation className="h-5 w-5 text-indigo-300 hidden sm:block animate-bounce" />
-          </CardHeader>
-          <CardContent className="pt-6 bg-slate-950">
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <RechartsBarChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 5 }}>
-                  <XAxis 
-                    dataKey="name" 
-                    stroke="#94a3b8" 
-                    fontSize={10} 
-                    tickLine={false} 
-                    axisLine={false}
-                  />
-                  <YAxis 
-                    stroke="#94a3b8" 
-                    fontSize={10} 
-                    tickLine={false} 
-                    axisLine={false} 
-                    domain={[0, 100]}
-                  />
-                  <Tooltip
-                    contentStyle={{ backgroundColor: '#0f172a', border: '1px solid #1e293b', borderRadius: '8px' }}
-                    labelStyle={{ color: '#f8fafc', fontWeight: 'bold' }}
-                    itemStyle={{ color: '#818cf8' }}
-                  />
-                  <Bar dataKey="score" radius={[6, 6, 0, 0]} maxBarSize={45}>
-                    {chartData.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={colors[index % colors.length]} />
-                    ))}
-                  </Bar>
-                </RechartsBarChart>
-              </ResponsiveContainer>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Table Rankings */}
         <div className="lg:col-span-8 space-y-6">
