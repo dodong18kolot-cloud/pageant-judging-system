@@ -13,7 +13,8 @@ import { JudgesTab } from './JudgesTab';
 import { CriteriaTab } from './CriteriaTab';
 import { AuditTrailTab } from './AuditTrailTab';
 import { 
-  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw 
+  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw,
+  Award, Eye, Scale, ShieldCheck
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -185,6 +186,14 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     }
   };
 
+  // Stats Computations
+  const activeContestantsCount = contestants.filter(c => c.isActive).length;
+  const activeJudgesCount = judges.filter(j => j.isActive).length;
+  const primaryCriteriaName = criteria.find(cr => cr.isPrimary)?.name || 'None Selected';
+  const totalSubmissionsNeeded = activeContestantsCount * activeJudgesCount;
+  const totalSubmissionsFinalized = submissions.filter(s => s.isFinal).length;
+  const progressRatio = totalSubmissionsNeeded > 0 ? Math.round((totalSubmissionsFinalized / totalSubmissionsNeeded) * 100) : 0;
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
       {/* Navbar */}
@@ -206,7 +215,73 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
         </div>
       </nav>
 
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+        {/* Real-time statistics widgets cards */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card className="shadow-sm border-l-4 border-l-indigo-600">
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                Candidates Registered
+                <Award className="h-4 w-4 text-indigo-600" />
+              </CardDescription>
+              <CardTitle className="text-2xl font-black text-slate-950 dark:text-slate-100">
+                {activeContestantsCount} / {contestants.length}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-slate-500">Active candidates on current roster</p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm border-l-4 border-l-purple-600">
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                Official Panel Judges
+                <Users className="h-4 w-4 text-purple-600" />
+              </CardDescription>
+              <CardTitle className="text-2xl font-black text-slate-950 dark:text-slate-100">
+                {activeJudgesCount} Active
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-slate-500">Authorized official scorecards</p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm border-l-4 border-l-emerald-600">
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                Tabulation Completion Ratio
+                <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              </CardDescription>
+              <CardTitle className="text-2xl font-black text-slate-950 dark:text-slate-100">
+                {progressRatio}%
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-1">
+              <div className="w-full bg-slate-100 dark:bg-slate-800 rounded-full h-1.5">
+                <div className="bg-emerald-500 h-1.5 rounded-full" style={{ width: `${progressRatio}%` }}></div>
+              </div>
+              <p className="text-[10px] text-slate-500">{totalSubmissionsFinalized} of {totalSubmissionsNeeded} ballots cast</p>
+            </CardContent>
+          </Card>
+
+          <Card className="shadow-sm border-l-4 border-l-amber-600">
+            <CardHeader className="pb-2">
+              <CardDescription className="text-xs font-semibold uppercase tracking-wider text-muted-foreground flex items-center justify-between">
+                Tiebreaker Variable
+                <Scale className="h-4 w-4 text-amber-600" />
+              </CardDescription>
+              <CardTitle className="text-2xl font-black text-amber-600 truncate max-w-full">
+                {primaryCriteriaName}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <p className="text-xs text-slate-500">Selected tiebreaker primary criteria</p>
+            </CardContent>
+          </Card>
+        </div>
+
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <TabsList className="grid grid-cols-2 md:grid-cols-5 w-full md:w-auto gap-1">
