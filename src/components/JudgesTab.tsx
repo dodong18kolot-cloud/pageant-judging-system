@@ -147,7 +147,7 @@ export const JudgesTab = ({
                               size="sm" 
                               variant="outline" 
                               onClick={() => onUnlockScores(j.id, c.id)}
-                              className="h-6 text-[10px] font-bold text-amber-600 border-amber-500/35 hover:bg-amber-50 px-2 py-0"
+                              className="h-6 text-[10px] font-bold text-amber-600 border-amber-500/35 hover:bg-amber-50"
                             >
                               <Unlock className="h-2.5 w-2.5 mr-1" /> Reopen
                             </Button>
