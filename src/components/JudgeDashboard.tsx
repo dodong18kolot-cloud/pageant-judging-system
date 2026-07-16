@@ -1,3 +1,5 @@
+"use client";
+
 import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -46,9 +48,7 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
     if (sub && sub.isFinal) return 'SUBMITTED';
     
     // Check if there are saved drafts
-    const criteriaList = criteria.filter(c => c.isActive);
     const savedScores = scores.filter(s => s.judgeId === currentUser.id && s.contestantId === contestantId);
-    
     if (savedScores.length > 0) return 'DRAFT';
     return 'NOT_STARTED';
   };
@@ -74,8 +74,8 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
     setTempComment(existingComment ? existingComment.comment : '');
   };
 
-  const handleScoreChange = (criteriaId: string, value: string) => {
-    let numeric = parseFloat(value);
+  const handleScoreChange = (criteriaId: string, value: string | number) => {
+    let numeric = typeof value === 'number' ? value : parseFloat(value);
     if (isNaN(numeric)) numeric = 0;
     if (numeric < 0) numeric = 0;
     if (numeric > 100) numeric = 100;
@@ -448,7 +448,7 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
                                   max="100"
                                   step="1"
                                   value={tempScores[cr.id] || 0}
-                                  onChange={(e) => handleScoreChange(cr.id, e.target.value)}
+                                  onChange={(e) => handleScoreChange(cr.id, Number(e.target.value))}
                                   className="w-full accent-indigo-600 h-2 bg-slate-200 rounded-lg cursor-pointer"
                                 />
                                 <span className="text-xs text-muted-foreground min-w-[40px] text-right font-mono">
