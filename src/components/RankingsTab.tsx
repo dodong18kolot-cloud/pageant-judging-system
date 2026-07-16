@@ -115,7 +115,7 @@ export const RankingsTab = ({
                   <TableRow>
                     <TableHead className="w-16 text-center font-bold">Rank</TableHead>
                     <TableHead className="font-bold">Candidate</TableHead>
-                    <TableHead className="font-bold">Municipality</TableHead>
+                    <TableHead className="font-bold">Department</TableHead>
                     <TableHead className="text-center font-bold">Judges In</TableHead>
                     <TableHead className="text-right font-bold text-amber-600">Tiebreaker Score</TableHead>
                     <TableHead className="text-right font-bold text-indigo-600">Weighted Average</TableHead>

@@ -30,7 +30,7 @@ export const ContestantProfileCard: React.FC<ContestantProfileCardProps> = ({ co
           </div>
           <CardTitle className="text-2xl font-black">{contestant.name}</CardTitle>
           <CardDescription className="text-slate-500 font-medium">
-            Representing: {contestant.municipality} • Age: {contestant.age}
+            Department: {contestant.municipality} • Age: {contestant.age}
           </CardDescription>
         </CardHeader>
       </Card>

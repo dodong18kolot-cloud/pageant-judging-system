@@ -39,7 +39,7 @@ export const ContestantsTab = ({
       <div className="flex justify-between items-center">
         <div>
           <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Contestant Registry</h3>
-          <p className="text-muted-foreground text-xs">Registered profiles and active flags representing target sectors.</p>
+          <p className="text-muted-foreground text-xs">Registered profiles and active flags representing target departments.</p>
         </div>
 
         <Dialog open={isOpen} onOpenChange={setIsOpen}>
@@ -89,10 +89,10 @@ export const ContestantsTab = ({
                 />
               </div>
               <div className="space-y-1">
-                <Label htmlFor="candidateMunicipality">Municipality / Province</Label>
+                <Label htmlFor="candidateMunicipality">Department</Label>
                 <Input 
                   id="candidateMunicipality" 
-                  placeholder="Metro Manila" 
+                  placeholder="Marketing & PR / HR" 
                   required 
                   value={newContestant.municipality}
                   onChange={(e) => setNewContestant({...newContestant, municipality: e.target.value})}
@@ -124,7 +124,7 @@ export const ContestantsTab = ({
                 <TableHead className="w-16 text-center">No.</TableHead>
                 <TableHead>Photo</TableHead>
                 <TableHead>Full Name</TableHead>
-                <TableHead>Municipality / Sector</TableHead>
+                <TableHead>Department</TableHead>
                 <TableHead className="text-center">Age</TableHead>
                 <TableHead className="text-center">Active Status</TableHead>
                 <TableHead className="text-right">Actions</TableHead>

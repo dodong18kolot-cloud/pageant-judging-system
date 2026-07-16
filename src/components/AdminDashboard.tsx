@@ -14,7 +14,7 @@ import { CriteriaTab } from './CriteriaTab';
 import { AuditTrailTab } from './AuditTrailTab';
 import { 
   Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw,
-  Award, Eye, Scale, ShieldCheck
+  Award, Scale, ShieldCheck
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -66,7 +66,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
     const updated = [...currentList, created];
     saveDBData('pageant_contestants', updated);
-    addAuditLog(currentUser.id, currentUser.fullName, 'ADD_CONTESTANT', `Registered Candidate #${created.number} - ${created.name}`);
+    addAuditLog(currentUser.id, currentUser.fullName, 'ADD_CONTESTANT', `Registered Candidate #${created.number} - ${created.name} in Department: ${created.municipality}`);
     showSuccess(`Registered Candidate #${created.number} successfully!`);
     loadAllData();
   };
