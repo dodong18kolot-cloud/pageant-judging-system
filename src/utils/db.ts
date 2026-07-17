@@ -112,6 +112,35 @@ export const initializeDB = (force = false) => {
       }
     ];
     localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(initialLogs));
+  } else {
+    // If database already exists, make sure 'admin' user with password 'admin' is explicitly present and active
+    const usersStr = localStorage.getItem(STORAGE_KEYS.USERS);
+    if (usersStr) {
+      try {
+        const users: User[] = JSON.parse(usersStr);
+        const adminIndex = users.findIndex(u => u.username === 'admin');
+        if (adminIndex >= 0) {
+          // Update password and roles/active status to ensure validity
+          users[adminIndex].password = 'admin';
+          users[adminIndex].role = 'admin';
+          users[adminIndex].isActive = true;
+        } else {
+          // Inject default admin
+          users.push({
+            id: 'admin1',
+            username: 'admin',
+            fullName: 'Pageant Director (Admin)',
+            role: 'admin',
+            isActive: true,
+            password: 'admin'
+          });
+        }
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+      } catch (e) {
+        // If storage is corrupted, factory reset
+        localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(DEFAULT_USERS));
+      }
+    }
   }
 };
 
