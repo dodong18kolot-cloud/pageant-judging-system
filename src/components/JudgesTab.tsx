@@ -7,8 +7,9 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Switch } from '@/components/ui/switch';
 import { User, Contestant, Criteria, Score, Submission } from '@/utils/db';
-import { Plus, Unlock } from 'lucide-react';
+import { Plus, Unlock, Trash2, Shield } from 'lucide-react';
 
 interface JudgesTabProps {
   judges: User[];
@@ -18,6 +19,8 @@ interface JudgesTabProps {
   submissions: Submission[];
   onAddJudge: (judge: { username: string; fullName: string }) => void;
   onUnlockScores: (judgeId: string, contestantId: string) => void;
+  onToggleJudge: (id: string, active: boolean) => void;
+  onDeleteJudge: (id: string) => void;
 }
 
 export const JudgesTab = ({
@@ -28,6 +31,8 @@ export const JudgesTab = ({
   submissions,
   onAddJudge,
   onUnlockScores,
+  onToggleJudge,
+  onDeleteJudge,
 }: JudgesTabProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [newJudge, setNewJudge] = useState({ username: '', fullName: '' });
@@ -58,54 +63,107 @@ export const JudgesTab = ({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex justify-between items-center">
-        <div>
-          <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Official Jury Matrix</h3>
-          <p className="text-muted-foreground text-xs">Manage judging panels and bypass security score locks to reopen submissions.</p>
+    <div className="space-y-8">
+      {/* Top Header & Panel Registry Management */}
+      <div className="space-y-6">
+        <div className="flex justify-between items-center">
+          <div>
+            <h3 className="text-xl font-bold tracking-tight text-slate-900 dark:text-slate-100">Official Jury Panel</h3>
+            <p className="text-muted-foreground text-xs">Manage active states, add new credentials, or remove judges from the certified panel.</p>
+          </div>
+
+          <Dialog open={isOpen} onOpenChange={setIsOpen}>
+            <DialogTrigger asChild>
+              <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-1.5">
+                <Plus className="h-4 w-4" /> Add Official Judge
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>Add New Official Judge</DialogTitle>
+                <DialogDescription>Create credentials for a certified panelist.</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleSubmit} className="space-y-4">
+                <div className="space-y-1">
+                  <Label htmlFor="judgeName">Full Name & Title</Label>
+                  <Input 
+                    id="judgeName" 
+                    placeholder="Ms. Tyra Banks" 
+                    required 
+                    value={newJudge.fullName}
+                    onChange={(e) => setNewJudge({...newJudge, fullName: e.target.value})}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="judgeUsername">Username / Sign-in Pin</Label>
+                  <Input 
+                    id="judgeUsername" 
+                    placeholder="judge6" 
+                    required 
+                    value={newJudge.username}
+                    onChange={(e) => setNewJudge({...newJudge, username: e.target.value})}
+                  />
+                </div>
+                <DialogFooter>
+                  <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
+                  <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">Register Judge</Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
 
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
-          <DialogTrigger asChild>
-            <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-1.5">
-              <Plus className="h-4 w-4" /> Add Official Judge
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>Add New Official Judge</DialogTitle>
-              <DialogDescription>Create credentials for a certified panelist.</DialogDescription>
-            </DialogHeader>
-            <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="space-y-1">
-                <Label htmlFor="judgeName">Full Name & Title</Label>
-                <Input 
-                  id="judgeName" 
-                  placeholder="Ms. Tyra Banks" 
-                  required 
-                  value={newJudge.fullName}
-                  onChange={(e) => setNewJudge({...newJudge, fullName: e.target.value})}
-                />
-              </div>
-              <div className="space-y-1">
-                <Label htmlFor="judgeUsername">Username / Sign-in Pin</Label>
-                <Input 
-                  id="judgeUsername" 
-                  placeholder="judge6" 
-                  required 
-                  value={newJudge.username}
-                  onChange={(e) => setNewJudge({...newJudge, username: e.target.value})}
-                />
-              </div>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">Register Judge</Button>
-              </DialogFooter>
-            </form>
-          </DialogContent>
-        </Dialog>
+        {/* Judges List Table */}
+        <Card className="shadow-md overflow-hidden">
+          <CardHeader className="bg-slate-50 dark:bg-slate-950/40 border-b py-3 px-4">
+            <CardTitle className="text-sm font-bold flex items-center gap-1.5">
+              <Shield className="h-4 w-4 text-indigo-600" /> Active Panel Members
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-0">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead className="font-bold">Official Name</TableHead>
+                  <TableHead className="font-bold">Username Code</TableHead>
+                  <TableHead className="text-center font-bold">Active Status</TableHead>
+                  <TableHead className="text-right font-bold w-24">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {judges.map(judge => (
+                  <TableRow key={judge.id}>
+                    <TableCell className="font-extrabold text-slate-800 dark:text-slate-100">
+                      {judge.fullName}
+                    </TableCell>
+                    <TableCell className="font-mono text-xs font-semibold text-slate-500">
+                      {judge.username}
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Switch 
+                        checked={judge.isActive} 
+                        onCheckedChange={(checked) => onToggleJudge(judge.id, checked)}
+                      />
+                    </TableCell>
+                    <TableCell className="text-right">
+                      <Button 
+                        variant="ghost" 
+                        size="icon" 
+                        onClick={() => onDeleteJudge(judge.id)}
+                        className="text-red-500 hover:bg-red-50 hover:text-red-700"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
       </div>
 
+      {/* Cross-Tabulations sheet */}
       <Card className="shadow-lg border-2 border-indigo-500/10 overflow-hidden">
         <CardHeader className="bg-slate-50 dark:bg-slate-950/40 border-b">
           <CardTitle className="text-lg">Cross-Tabulated Tabulations Sheet</CardTitle>
@@ -118,9 +176,9 @@ export const JudgesTab = ({
             <TableHeader>
               <TableRow className="bg-slate-100/50">
                 <TableHead className="font-extrabold text-slate-800">Contestant</TableHead>
-                {judges.map(j => (
+                {judges.filter(j => j.isActive).map(j => (
                   <TableHead key={j.id} className="text-center font-extrabold text-slate-800 min-w-[150px]">
-                    {j.fullName} {!j.isActive && '(Inactive)'}
+                    {j.fullName}
                   </TableHead>
                 ))}
               </TableRow>
@@ -132,7 +190,7 @@ export const JudgesTab = ({
                     <span className="text-indigo-600 font-black mr-2">#{c.number}</span>
                     {c.name}
                   </TableCell>
-                  {judges.map(j => {
+                  {judges.filter(j => j.isActive).map(j => {
                     const val = getMatrixScore(j.id, c.id);
                     const isFinal = submissions.some(s => s.judgeId === j.id && s.contestantId === c.id && s.isFinal);
 

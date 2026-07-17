@@ -111,6 +111,30 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     loadAllData();
   };
 
+  const handleToggleJudge = (id: string, active: boolean) => {
+    const allUsers = getDBData<User>('pageant_users');
+    const matched = allUsers.find(u => u.id === id);
+    if (!matched) return;
+
+    matched.isActive = active;
+    saveDBData('pageant_users', allUsers);
+    addAuditLog(currentUser.id, currentUser.fullName, 'TOGGLE_JUDGE', `Toggled judge active status: ${matched.fullName} to ${active}`);
+    loadAllData();
+    showSuccess(`Updated status for Judge: ${matched.fullName}`);
+  };
+
+  const handleDeleteJudge = (id: string) => {
+    const allUsers = getDBData<User>('pageant_users');
+    const matched = allUsers.find(u => u.id === id);
+    if (!matched) return;
+
+    const filtered = allUsers.filter(u => u.id !== id);
+    saveDBData('pageant_users', filtered);
+    addAuditLog(currentUser.id, currentUser.fullName, 'DELETE_JUDGE', `Removed judge account for: ${matched.fullName}`);
+    loadAllData();
+    showSuccess(`Judge ${matched.fullName} deleted from panel.`);
+  };
+
   const handleCriteriaWeightChange = (id: string, value: string) => {
     let numeric = parseInt(value);
     if (isNaN(numeric)) numeric = 0;
@@ -262,6 +286,8 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
               submissions={submissions}
               onAddJudge={handleAddJudge}
               onUnlockScores={handleUnlockScores}
+              onToggleJudge={handleToggleJudge}
+              onDeleteJudge={handleDeleteJudge}
             />
           </TabsContent>
 
