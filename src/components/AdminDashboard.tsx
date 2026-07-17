@@ -149,6 +149,53 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     setCriteria(list);
   };
 
+  const handleUpdateCriteriaName = (id: string, newName: string) => {
+    const list = getDBData<Criteria>('pageant_criteria');
+    const matched = list.find(cr => cr.id === id);
+    if (!matched) return;
+
+    const oldName = matched.name;
+    matched.name = newName;
+    saveDBData('pageant_criteria', list);
+    addAuditLog(currentUser.id, currentUser.fullName, 'UPDATE_CRITERIA_NAME', `Renamed criteria "${oldName}" to "${newName}"`);
+    showSuccess(`Renamed "${oldName}" to "${newName}"`);
+    loadAllData();
+  };
+
+  const handleAddCriteria = (name: string, percentage: number) => {
+    const list = getDBData<Criteria>('pageant_criteria');
+    
+    const created: Criteria = {
+      id: 'cr_' + Date.now(),
+      name,
+      percentage,
+      isActive: true,
+      isPrimary: list.length === 0 // If it's the first one, make it primary
+    };
+
+    const updated = [...list, created];
+    saveDBData('pageant_criteria', updated);
+    addAuditLog(currentUser.id, currentUser.fullName, 'ADD_CRITERIA', `Added new criteria "${name}" with initial weight of ${percentage}%`);
+    showSuccess(`Added criteria category "${name}"!`);
+    loadAllData();
+  };
+
+  const handleDeleteCriteria = (id: string) => {
+    const list = getDBData<Criteria>('pageant_criteria');
+    const matched = list.find(cr => cr.id === id);
+    if (!matched) return;
+
+    const remaining = list.filter(cr => cr.id !== id);
+    if (matched.isPrimary && remaining.length > 0) {
+      remaining[0].isPrimary = true;
+    }
+
+    saveDBData('pageant_criteria', remaining);
+    addAuditLog(currentUser.id, currentUser.fullName, 'DELETE_CRITERIA', `Removed criteria "${matched.name}"`);
+    showSuccess(`Successfully removed "${matched.name}" criteria.`);
+    loadAllData();
+  };
+
   const handleSaveCriteriaWeights = () => {
     const total = criteria.reduce((sum, cr) => sum + cr.percentage, 0);
     if (total !== 100) {
@@ -299,6 +346,9 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                 <CriteriaTab 
                   criteria={criteria}
                   onWeightChange={handleCriteriaWeightChange}
+                  onUpdateCriteriaName={handleUpdateCriteriaName}
+                  onAddCriteria={handleAddCriteria}
+                  onDeleteCriteria={handleDeleteCriteria}
                   onSaveWeights={handleSaveCriteriaWeights}
                   onSetPrimaryCriteria={handleSetPrimaryCriteria}
                 />
