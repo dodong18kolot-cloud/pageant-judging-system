@@ -4,8 +4,9 @@ import React from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Button } from '@/components/ui/button';
 import { User, Contestant, Criteria, Score, Submission } from '@/utils/db';
-import { Trophy } from 'lucide-react';
+import { Trophy, Printer, Award, Medal, Crown } from 'lucide-react';
 
 interface RankingsTabProps {
   contestants: Contestant[];
@@ -22,6 +23,7 @@ export const RankingsTab = ({
   scores,
   submissions,
 }: RankingsTabProps) => {
+
   const calculateRankings = () => {
     const activeContestants = contestants.filter(c => c.isActive);
     const activeCriteria = criteria.filter(cr => cr.isActive);
@@ -51,10 +53,14 @@ export const RankingsTab = ({
               s => s.judgeId === judge.id && s.contestantId === contestant.id && s.criteriaId === cr.id
             );
             const scoreVal = scoreObj ? scoreObj.score : 0;
-            judgeWeightedSum += scoreVal * (cr.percentage / 100);
+            const max = cr.maxScore || 100;
+            
+            // Normalize score to 100
+            const scoreNormalized = (scoreVal / max) * 100;
+            judgeWeightedSum += scoreNormalized * (cr.percentage / 100);
 
             if (cr.id === primaryCriteria.id) {
-              primaryCriteriaSum += scoreVal;
+              primaryCriteriaSum += scoreNormalized;
             }
           });
 
@@ -87,9 +93,270 @@ export const RankingsTab = ({
   };
 
   const list = calculateRankings();
+  
+  const champion = list[0];
+  const runnerUp1 = list[1];
+  const runnerUp2 = list[2];
+
+  // Print function: Overall Leaderboard Standings
+  const handlePrintFinalResults = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const html = `
+      <html>
+        <head>
+          <title>CrownCast - Official Final Results Standing</title>
+          <style>
+            body { font-family: sans-serif; padding: 40px; color: #333; }
+            h1 { text-align: center; margin-bottom: 5px; }
+            h3 { text-align: center; margin-top: 0; color: #666; font-weight: normal; }
+            .date { text-align: center; font-size: 12px; color: #999; margin-bottom: 40px; }
+            table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+            th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+            th { background-color: #f5f5f5; font-weight: bold; }
+            .rank { font-weight: bold; text-align: center; width: 60px; }
+            .score { text-align: right; font-weight: bold; color: #4f46e5; }
+            .tiebreaker { text-align: right; color: #555; }
+            .podium-box { border: 2px solid #333; border-radius: 8px; padding: 15px; margin: 15px auto; max-width: 400px; text-align: center; }
+            .podium-box.champ { background-color: #fef3c7; border-color: #d97706; }
+          </style>
+        </head>
+        <body>
+          <h1>OFFICIAL PAGEANT GRAND FINALS RESULTS</h1>
+          <h3>CrownCast Tabulation Live Feed System</h3>
+          <div class="date">Printed on: ${new Date().toLocaleString()}</div>
+
+          ${champion ? `
+            <div class="podium-box champ">
+              <h2>👑 CHAMPION</h2>
+              <h3>Candidate #${champion.contestant.number} - ${champion.contestant.name}</h3>
+              <p>Department: ${champion.contestant.municipality}</p>
+              <p><strong>Weighted Average: ${champion.averageWeightedScore}%</strong></p>
+            </div>
+          ` : ''}
+
+          <table>
+            <thead>
+              <tr>
+                <th class="rank">Rank</th>
+                <th>No.</th>
+                <th>Candidate Name</th>
+                <th>Department</th>
+                <th style="text-align: right">Tiebreaker Score</th>
+                <th style="text-align: right">Weighted Average</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${list.map((item, index) => `
+                <tr>
+                  <td class="rank">${index + 1}</td>
+                  <td>#${item.contestant.number}</td>
+                  <td><strong>${item.contestant.name}</strong></td>
+                  <td>${item.contestant.municipality}</td>
+                  <td class="tiebreaker">${item.averagePrimaryScore}%</td>
+                  <td class="score">${item.averageWeightedScore}%</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+          <p style="margin-top: 50px; text-align: center; font-size: 12px; color: #999;">Certified Correct By: ___________________________ (Pageant Director)</p>
+          <script>window.print();</script>
+        </body>
+      </html>
+    `;
+    printWindow.document.write(html);
+    printWindow.document.close();
+  };
+
+  // Print function: Individual Judge breakdown matrix
+  const handlePrintIndividualScores = () => {
+    const printWindow = window.open('', '_blank');
+    if (!printWindow) return;
+
+    const activeJudges = judges.filter(j => j.isActive);
+    const activeCriteria = criteria.filter(cr => cr.isActive);
+
+    const html = `
+      <html>
+        <head>
+          <title>CrownCast - Individual Judges Scoring Matrix Report</title>
+          <style>
+            body { font-family: sans-serif; padding: 40px; color: #333; }
+            h1 { text-align: center; margin-bottom: 5px; }
+            h3 { text-align: center; margin-top: 0; color: #666; font-weight: normal; }
+            .date { text-align: center; font-size: 12px; color: #999; margin-bottom: 40px; }
+            .judge-section { margin-bottom: 40px; page-break-after: always; }
+            .judge-title { font-size: 18px; font-weight: bold; border-bottom: 2px solid #4f46e5; padding-bottom: 5px; margin-bottom: 15px; }
+            table { width: 100%; border-collapse: collapse; }
+            th, td { border: 1px solid #ddd; padding: 10px; text-align: left; font-size: 13px; }
+            th { background-color: #f9fafb; font-weight: bold; }
+            .num-col { text-align: center; font-weight: bold; width: 60px; }
+            .score-col { text-align: right; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <h1>JUDGES TABULATION REPORT (INDIVIDUAL SCORE SHEETS)</h1>
+          <h3>CrownCast Audit Security Trail</h3>
+          <div class="date">Printed on: ${new Date().toLocaleString()}</div>
+
+          ${activeJudges.map(judge => {
+            return `
+              <div class="judge-section">
+                <div class="judge-title">Official Score Sheet: ${judge.fullName} (${judge.username})</div>
+                <table>
+                  <thead>
+                    <tr>
+                      <th class="num-col">No.</th>
+                      <th>Candidate Name</th>
+                      <th>Department</th>
+                      ${activeCriteria.map(cr => `<th style="text-align: right">${cr.name} (${cr.percentage}%)</th>`).join('')}
+                      <th style="text-align: right">Weighted Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${contestants.filter(c => c.isActive).map(c => {
+                      let weightedSum = 0;
+                      const scoresHTML = activeCriteria.map(cr => {
+                        const scoreObj = scores.find(
+                          s => s.judgeId === judge.id && s.contestantId === c.id && s.criteriaId === cr.id
+                        );
+                        const scoreVal = scoreObj ? scoreObj.score : 0;
+                        const max = cr.maxScore || 100;
+                        
+                        // Normalize score to 100
+                        const scoreNormalized = (scoreVal / max) * 100;
+                        weightedSum += scoreNormalized * (cr.percentage / 100);
+
+                        return `<td style="text-align: right">${scoreVal} / ${max}</td>`;
+                      }).join('');
+
+                      const isSubmitted = submissions.some(
+                        s => s.judgeId === judge.id && s.contestantId === c.id && s.isFinal
+                      );
+
+                      return `
+                        <tr>
+                          <td class="num-col">#${c.number}</td>
+                          <td><strong>${c.name}</strong></td>
+                          <td>${c.municipality}</td>
+                          ${scoresHTML}
+                          <td class="score-col" style="color: ${isSubmitted ? '#10b981' : '#94a3b8'}">
+                            ${isSubmitted ? `${weightedSum.toFixed(2)}%` : 'Not Submitted'}
+                          </td>
+                        </tr>
+                      `;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            `;
+          }).join('')}
+          <script>window.print();</script>
+        </body>
+      </html>
+    `;
+    printWindow.document.write(html);
+    printWindow.document.close();
+  };
 
   return (
     <div className="space-y-6">
+      
+      {/* Printable Report Panel */}
+      <Card className="shadow-md border border-slate-200">
+        <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+          <div>
+            <h4 className="font-bold text-sm text-slate-800">Print Certified Pageant Reports</h4>
+            <p className="text-xs text-muted-foreground">Download or print results tables for physical signing and archival tracking.</p>
+          </div>
+          <div className="flex gap-2 w-full sm:w-auto">
+            <Button 
+              variant="outline" 
+              onClick={handlePrintFinalResults} 
+              className="gap-1.5 font-bold text-slate-700 flex-1 sm:flex-initial"
+            >
+              <Printer className="h-4 w-4" /> Print Final Standings
+            </Button>
+            <Button 
+              variant="outline" 
+              onClick={handlePrintIndividualScores} 
+              className="gap-1.5 font-bold text-slate-700 flex-1 sm:flex-initial"
+            >
+              <Printer className="h-4 w-4" /> Print Individual Scoresheet
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Podium Results Banner */}
+      {list.length > 0 && (
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+          {/* Champion Card */}
+          {champion && (
+            <Card className="relative overflow-hidden bg-gradient-to-b from-amber-50 to-amber-100/30 border-2 border-amber-500 shadow-md transform hover:scale-105 transition-all">
+              <div className="absolute top-0 right-0 bg-amber-500 text-slate-950 font-black px-4 py-1.5 rounded-bl-xl flex items-center gap-1 text-xs">
+                <Crown className="h-4 w-4 text-slate-950" /> CHAMPION
+              </div>
+              <CardContent className="p-6 text-center space-y-4">
+                <div className="text-4xl">🥇</div>
+                <div className="space-y-1">
+                  <span className="font-mono text-amber-700 font-bold text-sm">CANDIDATE #{champion.contestant.number}</span>
+                  <h3 className="font-black text-xl text-amber-950">{champion.contestant.name}</h3>
+                  <p className="text-xs text-slate-600 font-semibold">{champion.contestant.municipality}</p>
+                </div>
+                <div className="pt-2 border-t border-amber-200/50">
+                  <span className="text-xs text-muted-foreground block font-bold">Weighted Average</span>
+                  <span className="text-2xl font-black text-amber-700">{champion.averageWeightedScore}%</span>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* 1st Runner Up Card */}
+          {runnerUp1 && (
+            <Card className="relative overflow-hidden bg-gradient-to-b from-slate-50 to-slate-100/30 border-2 border-slate-300 shadow-md">
+              <div className="absolute top-0 right-0 bg-slate-300 text-slate-950 font-black px-4 py-1.5 rounded-bl-xl text-xs">
+                1st RUNNER-UP
+              </div>
+              <CardContent className="p-6 text-center space-y-4">
+                <div className="text-4xl">🥈</div>
+                <div className="space-y-1">
+                  <span className="font-mono text-slate-700 font-bold text-sm">CANDIDATE #{runnerUp1.contestant.number}</span>
+                  <h3 className="font-black text-xl text-slate-950">{runnerUp1.contestant.name}</h3>
+                  <p className="text-xs text-slate-600 font-semibold">{runnerUp1.contestant.municipality}</p>
+                </div>
+                <div className="pt-2 border-t border-slate-200/50">
+                  <span className="text-xs text-muted-foreground block font-bold">Weighted Average</span>
+                  <span className="text-2xl font-black text-slate-600">{runnerUp1.averageWeightedScore}%</span>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* 2nd Runner Up Card */}
+          {runnerUp2 && (
+            <Card className="relative overflow-hidden bg-gradient-to-b from-amber-50/20 to-amber-100/10 border-2 border-amber-700/30 shadow-md">
+              <div className="absolute top-0 right-0 bg-amber-700/20 text-amber-950 font-black px-4 py-1.5 rounded-bl-xl text-xs">
+                2nd RUNNER-UP
+              </div>
+              <CardContent className="p-6 text-center space-y-4">
+                <div className="text-4xl">🥉</div>
+                <div className="space-y-1">
+                  <span className="font-mono text-amber-800 font-bold text-sm">CANDIDATE #{runnerUp2.contestant.number}</span>
+                  <h3 className="font-black text-xl text-amber-950">{runnerUp2.contestant.name}</h3>
+                  <p className="text-xs text-slate-600 font-semibold">{runnerUp2.contestant.municipality}</p>
+                </div>
+                <div className="pt-2 border-t border-amber-200/50">
+                  <span className="text-xs text-muted-foreground block font-bold">Weighted Average</span>
+                  <span className="text-2xl font-black text-amber-800">{runnerUp2.averageWeightedScore}%</span>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      )}
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Table Rankings */}
         <div className="lg:col-span-8 space-y-6">
@@ -105,7 +372,7 @@ export const RankingsTab = ({
                   </CardDescription>
                 </div>
                 <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1 px-2.5">
-                  Tiebreaker Model Active
+                  Tiebreaker Active
                 </Badge>
               </div>
             </CardHeader>
@@ -161,10 +428,10 @@ export const RankingsTab = ({
                             </Badge>
                           </TableCell>
                           <TableCell className="text-right font-semibold text-slate-600">
-                            {item.averagePrimaryScore}%
+                            {item.averagePrimaryScore.toFixed(2)}%
                           </TableCell>
                           <TableCell className="text-right font-black text-indigo-600 text-base">
-                            {item.averageWeightedScore}%
+                            {item.averageWeightedScore.toFixed(2)}%
                           </TableCell>
                         </TableRow>
                       );

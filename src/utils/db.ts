@@ -23,6 +23,7 @@ export interface Criteria {
   percentage: number;
   isActive: boolean;
   isPrimary: boolean;
+  maxScore?: number; // Add maxScore configuration (defaults to 100)
 }
 
 export interface Score {
@@ -57,6 +58,14 @@ export interface AuditLog {
   details: string;
 }
 
+export interface EventInfo {
+  title: string;
+  theme: string;
+  branch: string;
+  venue: string;
+  date: string;
+}
+
 const DEFAULT_USERS: User[] = [
   { id: 'admin1', username: 'admin', fullName: 'Pageant Director (Admin)', role: 'admin', isActive: true, password: 'admin' }
 ];
@@ -75,11 +84,19 @@ const DEFAULT_CONTESTANTS: Contestant[] = [
 ];
 
 const DEFAULT_CRITERIA: Criteria[] = [
-  { id: 'cr1', name: 'Beauty & Grace', percentage: 40, isActive: true, isPrimary: true },
-  { id: 'cr2', name: 'Talent & Creativity', percentage: 30, isActive: true, isPrimary: false },
-  { id: 'cr3', name: 'Poise & Personality', percentage: 20, isActive: true, isPrimary: false },
-  { id: 'cr4', name: 'Audience Impact', percentage: 10, isActive: true, isPrimary: false },
+  { id: 'cr1', name: 'Production Number', percentage: 25, isActive: true, isPrimary: true, maxScore: 100 },
+  { id: 'cr2', name: 'Corporate Attire', percentage: 25, isActive: true, isPrimary: false, maxScore: 100 },
+  { id: 'cr3', name: 'Talent', percentage: 25, isActive: true, isPrimary: false, maxScore: 100 },
+  { id: 'cr4', name: 'Question and Answer', percentage: 25, isActive: true, isPrimary: false, maxScore: 100 },
 ];
+
+const DEFAULT_EVENT_INFO: EventInfo = {
+  title: 'Bank Pageant 2026',
+  theme: 'Synergy and Excellence in Financial Service',
+  branch: 'Main HQ Branch',
+  venue: 'Grand Corporate Ballroom',
+  date: 'December 18, 2026'
+};
 
 const STORAGE_KEYS = {
   USERS: 'pageant_users',
@@ -90,6 +107,7 @@ const STORAGE_KEYS = {
   SUBMISSIONS: 'pageant_submissions',
   LOGS: 'pageant_logs',
   SESSION: 'pageant_session',
+  EVENT_INFO: 'pageant_event_info',
 };
 
 export const initializeDB = (force = false) => {
@@ -100,6 +118,7 @@ export const initializeDB = (force = false) => {
     localStorage.setItem(STORAGE_KEYS.SCORES, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEYS.COMMENTS, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEYS.SUBMISSIONS, JSON.stringify([]));
+    localStorage.setItem(STORAGE_KEYS.EVENT_INFO, JSON.stringify(DEFAULT_EVENT_INFO));
     
     const initialLogs: AuditLog[] = [
       {
@@ -108,24 +127,25 @@ export const initializeDB = (force = false) => {
         userFullName: 'System Initializer',
         action: 'DATABASE_SEED',
         timestamp: new Date().toISOString(),
-        details: 'Pre-populated database with 1 admin user, 10 contestants, and standard criteria. No default judges created.'
+        details: 'Pre-populated database with 1 admin user, 10 contestants, standard criteria, and default event info.'
       }
     ];
     localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(initialLogs));
   } else {
-    // If database already exists, make sure 'admin' user with password 'admin' is explicitly present and active
+    // Check and set default event info if not found
+    if (!localStorage.getItem(STORAGE_KEYS.EVENT_INFO)) {
+      localStorage.setItem(STORAGE_KEYS.EVENT_INFO, JSON.stringify(DEFAULT_EVENT_INFO));
+    }
     const usersStr = localStorage.getItem(STORAGE_KEYS.USERS);
     if (usersStr) {
       try {
         const users: User[] = JSON.parse(usersStr);
         const adminIndex = users.findIndex(u => u.username === 'admin');
         if (adminIndex >= 0) {
-          // Update password and roles/active status to ensure validity
           users[adminIndex].password = 'admin';
           users[adminIndex].role = 'admin';
           users[adminIndex].isActive = true;
         } else {
-          // Inject default admin
           users.push({
             id: 'admin1',
             username: 'admin',
@@ -137,7 +157,6 @@ export const initializeDB = (force = false) => {
         }
         localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
       } catch (e) {
-        // If storage is corrupted, factory reset
         localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(DEFAULT_USERS));
       }
     }
@@ -147,6 +166,15 @@ export const initializeDB = (force = false) => {
 export const getDBData = <T>(key: string): T[] => {
   const data = localStorage.getItem(key);
   return data ? JSON.parse(data) : [];
+};
+
+export const getEventInfo = (): EventInfo => {
+  const data = localStorage.getItem(STORAGE_KEYS.EVENT_INFO);
+  return data ? JSON.parse(data) : DEFAULT_EVENT_INFO;
+};
+
+export const saveEventInfo = (info: EventInfo) => {
+  localStorage.setItem(STORAGE_KEYS.EVENT_INFO, JSON.stringify(info));
 };
 
 export const saveDBData = <T>(key: string, data: T[]) => {

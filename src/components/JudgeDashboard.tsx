@@ -2,11 +2,10 @@
 
 import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
-import { User, Contestant, Criteria, Score, Comment, Submission, getDBData, saveDBData, addAuditLog } from '@/utils/db';
+import { User, Contestant, Criteria, Score, Comment, Submission, getDBData, saveDBData, addAuditLog, getEventInfo } from '@/utils/db';
 import { showSuccess, showError } from '@/utils/toast';
-import { ArrowLeft, RefreshCw } from 'lucide-react';
+import { ArrowLeft, RefreshCw, Sparkles, Calendar, MapPin } from 'lucide-react';
 
-// Import newly refactored modular components
 import JudgeNavbar from './JudgeNavbar';
 import ContestantGrid from './ContestantGrid';
 import ContestantProfileCard from './ContestantProfileCard';
@@ -24,6 +23,7 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
   const [comments, setComments] = useState<Comment[]>([]);
   const [submissions, setSubmissions] = useState<Submission[]>([]);
   const [selectedContestant, setSelectedContestant] = useState<Contestant | null>(null);
+  const [eventInfo, setEventInfo] = useState({ title: '', theme: '', branch: '', venue: '', date: '' });
 
   // Score states for currently selected contestant
   const [tempScores, setTempScores] = useState<Record<string, number>>({});
@@ -35,11 +35,13 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
   }, []);
 
   const loadData = () => {
-    setContestants(getDBData<Contestant>('pageant_contestants').filter(c => c.isActive));
+    const activeContestants = getDBData<Contestant>('pageant_contestants').filter(c => c.isActive);
+    setContestants(activeContestants);
     setCriteria(getDBData<Criteria>('pageant_criteria').filter(cr => cr.isActive));
     setScores(getDBData<Score>('pageant_scores'));
     setComments(getDBData<Comment>('pageant_comments'));
     setSubmissions(getDBData<Submission>('pageant_submissions'));
+    setEventInfo(getEventInfo());
   };
 
   const getContestantStatus = (contestantId: string) => {
@@ -59,7 +61,8 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
       s => s.judgeId === currentUser.id && s.contestantId === contestant.id
     );
     const scoreMap: Record<string, number> = {};
-    criteria.forEach(c => {
+    const activeCriteria = getDBData<Criteria>('pageant_criteria').filter(cr => cr.isActive);
+    activeCriteria.forEach(c => {
       const found = existingScores.find(s => s.criteriaId === c.id);
       scoreMap[c.id] = found ? found.score : 0;
     });
@@ -72,11 +75,31 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
     setTempComment(existingComment ? existingComment.comment : '');
   };
 
+  const handlePrevContestant = () => {
+    if (!selectedContestant || contestants.length === 0) return;
+    const currentIndex = contestants.findIndex(c => c.id === selectedContestant.id);
+    let prevIndex = currentIndex - 1;
+    if (prevIndex < 0) prevIndex = contestants.length - 1; // wrap around
+    handleSelectContestant(contestants[prevIndex]);
+  };
+
+  const handleNextContestant = () => {
+    if (!selectedContestant || contestants.length === 0) return;
+    const currentIndex = contestants.findIndex(c => c.id === selectedContestant.id);
+    let nextIndex = currentIndex + 1;
+    if (nextIndex >= contestants.length) nextIndex = 0; // wrap around
+    handleSelectContestant(contestants[nextIndex]);
+  };
+
   const handleScoreChange = (criteriaId: string, value: string | number) => {
     let numeric = typeof value === 'number' ? value : parseFloat(value);
     if (isNaN(numeric)) numeric = 0;
     if (numeric < 0) numeric = 0;
-    if (numeric > 100) numeric = 100;
+    
+    // Get max score for criteria
+    const spec = criteria.find(c => c.id === criteriaId);
+    const max = spec?.maxScore || 100;
+    if (numeric > max) numeric = max;
     
     const updated = { ...tempScores, [criteriaId]: numeric };
     setTempScores(updated);
@@ -209,7 +232,11 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
         s => s.judgeId === currentUser.id && s.contestantId === contestantId && s.criteriaId === c.id
       );
       const scoreValue = scoreObj ? scoreObj.score : 0;
-      weightedSum += scoreValue * (c.percentage / 100);
+      const max = c.maxScore || 100;
+      
+      // Normalize score to 100 for weighted average calculation
+      const scoreNormalized = (scoreValue / max) * 100;
+      weightedSum += scoreNormalized * (c.percentage / 100);
     });
 
     return parseFloat(weightedSum.toFixed(2));
@@ -219,7 +246,24 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
       <JudgeNavbar currentUser={currentUser} onLogout={onLogout} />
 
-      <div className="max-w-7xl mx-auto px-4 py-8">
+      <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+        
+        {/* Event Information Block */}
+        <div className="bg-gradient-to-r from-slate-900 to-indigo-950 p-6 rounded-2xl text-white shadow-md border border-indigo-500/10 space-y-3">
+          <div className="flex items-center gap-2 text-indigo-300 uppercase tracking-widest text-xs font-black">
+            <Sparkles className="h-4 w-4" /> Live Event Briefing
+          </div>
+          <div>
+            <h2 className="text-2xl font-black">{eventInfo.title}</h2>
+            <p className="text-sm text-slate-300 font-medium">Theme: {eventInfo.theme}</p>
+          </div>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 pt-2 border-t border-indigo-500/20 text-xs text-slate-300 font-semibold">
+            <div className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-indigo-400" /> Venue: {eventInfo.venue}</div>
+            <div className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5 text-indigo-400" /> Date: {eventInfo.date}</div>
+            <div className="bg-indigo-600/35 border border-indigo-500/30 px-2 py-0.5 rounded text-white font-mono uppercase">Branch: {eventInfo.branch}</div>
+          </div>
+        </div>
+
         {!selectedContestant ? (
           <div className="space-y-6">
             <div className="bg-white dark:bg-slate-950 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
@@ -231,9 +275,9 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
                   Select a candidate from the roster below to score or edit draft evaluations in real-time.
                 </p>
               </div>
-              <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={loadData} className="gap-1">
-                  <RefreshCw className="h-4 w-4" /> Refresh Lists
+              <div className="flex items-center gap-2 self-stretch sm:self-auto justify-between">
+                <Button variant="outline" size="sm" onClick={loadData} className="gap-1 font-bold border-slate-300">
+                  <RefreshCw className="h-4 w-4" /> Sync Lists
                 </Button>
                 <div className="bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300">
                   Scored: {submissions.filter(s => s.judgeId === currentUser.id && s.isFinal).length} / {contestants.length}
@@ -282,6 +326,8 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
                       handleFinalSubmit={handleFinalSubmit}
                       candidateNumber={selectedContestant.number}
                       candidateName={selectedContestant.name}
+                      onPrevContestant={handlePrevContestant}
+                      onNextContestant={handleNextContestant}
                     />
                   );
                 })()}

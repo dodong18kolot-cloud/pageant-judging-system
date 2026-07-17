@@ -4,7 +4,9 @@ import React, { useState, useEffect } from 'react';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, getDBData, saveDBData, addAuditLog, initializeDB } from '@/utils/db';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, addAuditLog, initializeDB, getEventInfo, saveEventInfo } from '@/utils/db';
 import { showSuccess, showError } from '@/utils/toast';
 import { RankingsTab } from './RankingsTab';
 import { ContestantsTab } from './ContestantsTab';
@@ -12,7 +14,7 @@ import { JudgesTab } from './JudgesTab';
 import { CriteriaTab } from './CriteriaTab';
 import { AuditTrailTab } from './AuditTrailTab';
 import { 
-  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw
+  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, HelpCircle, CheckSquare
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -30,6 +32,15 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [activeTab, setActiveTab] = useState('rankings');
 
+  // Event information state
+  const [eventDetails, setEventDetails] = useState<EventInfo>({
+    title: 'Bank Pageant 2026',
+    theme: 'Synergy and Excellence in Financial Service',
+    branch: 'Main HQ Branch',
+    venue: 'Grand Corporate Ballroom',
+    date: 'December 18, 2026'
+  });
+
   useEffect(() => {
     loadAllData();
   }, []);
@@ -42,6 +53,15 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     setComments(getDBData<Comment>('pageant_comments'));
     setSubmissions(getDBData<Submission>('pageant_submissions'));
     setLogs(getDBData<AuditLog>('pageant_logs'));
+    setEventDetails(getEventInfo());
+  };
+
+  const handleUpdateEventInfo = (e: React.FormEvent) => {
+    e.preventDefault();
+    saveEventInfo(eventDetails);
+    addAuditLog(currentUser.id, currentUser.fullName, 'UPDATE_EVENT_INFO', `Updated event configuration: ${eventDetails.title}`);
+    showSuccess('Successfully saved event brief information!');
+    loadAllData();
   };
 
   const handleAddContestant = (info: { number: number; name: string; age: number; municipality: string; photo: string }) => {
@@ -69,6 +89,33 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     loadAllData();
   };
 
+  const handleEditContestant = (id: string, updatedInfo: { number: number; name: string; age: number; municipality: string; photo: string }) => {
+    const list = getDBData<Contestant>('pageant_contestants');
+    const index = list.findIndex(c => c.id === id);
+    if (index === -1) return;
+
+    // Validate number conflict with other contestants
+    const hasConflict = list.some(c => c.id !== id && c.number === updatedInfo.number);
+    if (hasConflict) {
+      showError(`Candidate number ${updatedInfo.number} is already taken by another contestant!`);
+      return;
+    }
+
+    list[index] = {
+      ...list[index],
+      number: updatedInfo.number,
+      name: updatedInfo.name,
+      age: updatedInfo.age,
+      municipality: updatedInfo.municipality,
+      photo: updatedInfo.photo
+    };
+
+    saveDBData('pageant_contestants', list);
+    addAuditLog(currentUser.id, currentUser.fullName, 'EDIT_CONTESTANT', `Updated candidate profile for: #${updatedInfo.number} ${updatedInfo.name}`);
+    showSuccess(`Successfully saved changes for ${updatedInfo.name}!`);
+    loadAllData();
+  };
+
   const handleToggleContestant = (id: string, active: boolean) => {
     const list = getDBData<Contestant>('pageant_contestants');
     const matched = list.find(c => c.id === id);
@@ -93,7 +140,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   const handleAddJudge = (info: { username: string; fullName: string; password?: string }) => {
     const allUsers = getDBData<User>('pageant_users');
     if (allUsers.some(u => u.username.toLowerCase() === info.username.trim().toLowerCase())) {
-      showError('Username is already taken by another system user.');
+      showError('Username PIN is already taken by another user.');
       return;
     }
 
@@ -109,6 +156,31 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     saveDBData('pageant_users', [...allUsers, created]);
     addAuditLog(currentUser.id, currentUser.fullName, 'ADD_JUDGE', `Created new Official Judge account: ${created.fullName} (${created.username})`);
     showSuccess(`Official Judge account successfully created!`);
+    loadAllData();
+  };
+
+  const handleEditJudge = (id: string, updatedInfo: { username: string; fullName: string; password?: string }) => {
+    const allUsers = getDBData<User>('pageant_users');
+    const index = allUsers.findIndex(u => u.id === id);
+    if (index === -1) return;
+
+    // Check conflict
+    const hasConflict = allUsers.some(u => u.id !== id && u.username.toLowerCase() === updatedInfo.username.trim().toLowerCase());
+    if (hasConflict) {
+      showError('Username PIN is already registered by another user.');
+      return;
+    }
+
+    allUsers[index] = {
+      ...allUsers[index],
+      fullName: updatedInfo.fullName,
+      username: updatedInfo.username.trim().toLowerCase(),
+      password: updatedInfo.password
+    };
+
+    saveDBData('pageant_users', allUsers);
+    addAuditLog(currentUser.id, currentUser.fullName, 'EDIT_JUDGE', `Modified details of Judge: ${updatedInfo.fullName}`);
+    showSuccess(`Updated profiles changes for judge ${updatedInfo.fullName}`);
     loadAllData();
   };
 
@@ -149,20 +221,21 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     setCriteria(list);
   };
 
-  const handleUpdateCriteriaName = (id: string, newName: string) => {
+  const handleUpdateCriteriaName = (id: string, newName: string, maxScore: number) => {
     const list = getDBData<Criteria>('pageant_criteria');
     const matched = list.find(cr => cr.id === id);
     if (!matched) return;
 
     const oldName = matched.name;
     matched.name = newName;
+    matched.maxScore = maxScore;
     saveDBData('pageant_criteria', list);
-    addAuditLog(currentUser.id, currentUser.fullName, 'UPDATE_CRITERIA_NAME', `Renamed criteria "${oldName}" to "${newName}"`);
-    showSuccess(`Renamed "${oldName}" to "${newName}"`);
+    addAuditLog(currentUser.id, currentUser.fullName, 'UPDATE_CRITERIA_DETAILS', `Updated criteria "${oldName}" details (Name: "${newName}", Max score: ${maxScore})`);
+    showSuccess(`Saved criteria changes successfully!`);
     loadAllData();
   };
 
-  const handleAddCriteria = (name: string, percentage: number) => {
+  const handleAddCriteria = (name: string, percentage: number, maxScore: number) => {
     const list = getDBData<Criteria>('pageant_criteria');
     
     const created: Criteria = {
@@ -170,12 +243,13 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
       name,
       percentage,
       isActive: true,
-      isPrimary: list.length === 0 // If it's the first one, make it primary
+      isPrimary: list.length === 0,
+      maxScore
     };
 
     const updated = [...list, created];
     saveDBData('pageant_criteria', updated);
-    addAuditLog(currentUser.id, currentUser.fullName, 'ADD_CRITERIA', `Added new criteria "${name}" with initial weight of ${percentage}%`);
+    addAuditLog(currentUser.id, currentUser.fullName, 'ADD_CRITERIA', `Added new criteria "${name}" with weight of ${percentage}%`);
     showSuccess(`Added criteria category "${name}"!`);
     loadAllData();
   };
@@ -256,6 +330,12 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     }
   };
 
+  // Helper variables for Dashboard Statistics widget
+  const statTotalContestants = contestants.length;
+  const statTotalJudges = judges.length;
+  const statTotalDepartments = Array.from(new Set(contestants.map(c => c.municipality.trim()))).filter(Boolean).length;
+  const statTotalSubmissions = submissions.filter(s => s.isFinal).length;
+
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
       {/* Navbar */}
@@ -278,6 +358,55 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
       </nav>
 
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+        
+        {/* Real-time Summary Dashboard Cards */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+          <Card className="bg-white border shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Contestants</p>
+                <h3 className="text-3xl font-black text-indigo-600">{statTotalContestants}</h3>
+              </div>
+              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold">
+                <Users className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-white border shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Panel Judges</p>
+                <h3 className="text-3xl font-black text-indigo-600">{statTotalJudges}</h3>
+              </div>
+              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold">
+                <Lock className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-white border shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Departments</p>
+                <h3 className="text-3xl font-black text-indigo-600">{statTotalDepartments}</h3>
+              </div>
+              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold">
+                <Landmark className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+          <Card className="bg-white border shadow-sm">
+            <CardContent className="p-4 flex items-center justify-between">
+              <div>
+                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Submissions</p>
+                <h3 className="text-3xl font-black text-emerald-600">{statTotalSubmissions}</h3>
+              </div>
+              <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center font-bold">
+                <CheckSquare className="h-5 w-5" />
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
             <TabsList className="grid grid-cols-2 md:grid-cols-5 w-full md:w-auto gap-1">
@@ -285,13 +414,13 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                 <BarChart3 className="h-4 w-4 mr-1.5" /> Rankings
               </TabsTrigger>
               <TabsTrigger value="contestants" className="font-bold">
-                <Users className="h-4 w-4 mr-1.5" /> Contestants
+                <Landmark className="h-4 w-4 mr-1.5" /> Contestants
               </TabsTrigger>
               <TabsTrigger value="judges" className="font-bold">
                 <Lock className="h-4 w-4 mr-1.5" /> Judges Matrix
               </TabsTrigger>
               <TabsTrigger value="criteria" className="font-bold">
-                <Sliders className="h-4 w-4 mr-1.5" /> Criteria Formula
+                <Sliders className="h-4 w-4 mr-1.5" /> Configuration
               </TabsTrigger>
               <TabsTrigger value="logs" className="font-bold">
                 <History className="h-4 w-4 mr-1.5" /> Audit Trail
@@ -319,6 +448,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
             <ContestantsTab 
               contestants={contestants}
               onAddContestant={handleAddContestant}
+              onEditContestant={handleEditContestant}
               onToggleContestant={handleToggleContestant}
               onDeleteContestant={handleDeleteContestant}
             />
@@ -333,16 +463,88 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
               scores={scores}
               submissions={submissions}
               onAddJudge={handleAddJudge}
+              onEditJudge={handleEditJudge}
               onUnlockScores={handleUnlockScores}
               onToggleJudge={handleToggleJudge}
               onDeleteJudge={handleDeleteJudge}
             />
           </TabsContent>
 
-          {/* Tab 4: Criteria Management Formulas */}
+          {/* Tab 4: Configuration & Formulas */}
           <TabsContent value="criteria" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
-              <div className="lg:col-span-8">
+              <div className="lg:col-span-8 space-y-6">
+                
+                {/* Event Information Configuration Form */}
+                <Card className="shadow-lg border">
+                  <CardHeader className="bg-slate-50 dark:bg-slate-950/40 border-b">
+                    <CardTitle className="text-base font-bold flex items-center gap-1.5 text-slate-950">
+                      <Landmark className="h-5 w-5 text-indigo-600" /> Event Information Settings
+                    </CardTitle>
+                    <CardDescription>
+                      Customize the branding, venue, branch and dates appearing on results sheets and judge portal headers.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-6">
+                    <form onSubmit={handleUpdateEventInfo} className="space-y-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label htmlFor="eventTitle" className="font-bold">Pageant Title</Label>
+                          <Input 
+                            id="eventTitle" 
+                            value={eventDetails.title}
+                            onChange={(e) => setEventDetails({...eventDetails, title: e.target.value})}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="eventBranch" className="font-bold">Company / Branch</Label>
+                          <Input 
+                            id="eventBranch" 
+                            value={eventDetails.branch}
+                            onChange={(e) => setEventDetails({...eventDetails, branch: e.target.value})}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="space-y-1">
+                        <Label htmlFor="eventTheme" className="font-bold">Branding / Theme tagline</Label>
+                        <Input 
+                          id="eventTheme" 
+                          value={eventDetails.theme}
+                          onChange={(e) => setEventDetails({...eventDetails, theme: e.target.value})}
+                          required
+                        />
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1">
+                          <Label htmlFor="eventVenue" className="font-bold">Venue Location</Label>
+                          <Input 
+                            id="eventVenue" 
+                            value={eventDetails.venue}
+                            onChange={(e) => setEventDetails({...eventDetails, venue: e.target.value})}
+                            required
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="eventDate" className="font-bold">Event Date</Label>
+                          <Input 
+                            id="eventDate" 
+                            value={eventDetails.date}
+                            onChange={(e) => setEventDetails({...eventDetails, date: e.target.value})}
+                            required
+                          />
+                        </div>
+                      </div>
+                      <div className="pt-4 border-t flex justify-end">
+                        <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-6">
+                          Save Event Details
+                        </Button>
+                      </div>
+                    </form>
+                  </CardContent>
+                </Card>
+
                 <CriteriaTab 
                   criteria={criteria}
                   onWeightChange={handleCriteriaWeightChange}

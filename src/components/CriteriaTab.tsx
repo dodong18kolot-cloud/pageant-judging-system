@@ -13,8 +13,8 @@ import { Pencil, Plus, Trash2, Scale } from 'lucide-react';
 interface CriteriaTabProps {
   criteria: Criteria[];
   onWeightChange: (id: string, value: string) => void;
-  onUpdateCriteriaName: (id: string, newName: string) => void;
-  onAddCriteria: (name: string, percentage: number) => void;
+  onUpdateCriteriaName: (id: string, newName: string, maxScore: number) => void;
+  onAddCriteria: (name: string, percentage: number, maxScore: number) => void;
   onDeleteCriteria: (id: string) => void;
   onSaveWeights: () => void;
   onSetPrimaryCriteria: (id: string) => void;
@@ -31,26 +31,29 @@ export const CriteriaTab = ({
 }: CriteriaTabProps) => {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [newCriteriaName, setNewCriteriaName] = useState('');
-  const [newCriteriaWeight, setNewCriteriaWeight] = useState(10);
+  const [newCriteriaWeight, setNewCriteriaWeight] = useState(25);
+  const [newCriteriaMax, setNewCriteriaMax] = useState(100);
 
   const [editingCriteria, setEditingCriteria] = useState<Criteria | null>(null);
   const [editName, setEditName] = useState('');
+  const [editMaxScore, setEditMaxScore] = useState(100);
 
   const total = criteria.reduce((sum, cr) => sum + cr.percentage, 0);
 
   const handleAddSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newCriteriaName.trim()) return;
-    onAddCriteria(newCriteriaName.trim(), Number(newCriteriaWeight));
+    onAddCriteria(newCriteriaName.trim(), Number(newCriteriaWeight), Number(newCriteriaMax));
     setNewCriteriaName('');
-    setNewCriteriaWeight(10);
+    setNewCriteriaWeight(25);
+    setNewCriteriaMax(100);
     setIsAddOpen(false);
   };
 
   const handleEditSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingCriteria || !editName.trim()) return;
-    onUpdateCriteriaName(editingCriteria.id, editName.trim());
+    onUpdateCriteriaName(editingCriteria.id, editName.trim(), Number(editMaxScore));
     setEditingCriteria(null);
     setEditName('');
   };
@@ -92,9 +95,9 @@ export const CriteriaTab = ({
                   required
                 />
               </div>
-              <div className="space-y-2">
-                <Label htmlFor="new-weight" className="font-bold">Initial Weight (%)</Label>
-                <div className="flex items-center gap-3">
+              <div className="grid grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="new-weight" className="font-bold">Weight (%)</Label>
                   <Input
                     id="new-weight"
                     type="number"
@@ -103,9 +106,21 @@ export const CriteriaTab = ({
                     value={newCriteriaWeight}
                     onChange={(e) => setNewCriteriaWeight(Number(e.target.value))}
                     required
-                    className="w-24 text-indigo-600 font-bold"
+                    className="text-indigo-600 font-bold"
                   />
-                  <span className="text-sm font-semibold text-slate-500">% of the total score</span>
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="new-max" className="font-bold">Maximum Score</Label>
+                  <Input
+                    id="new-max"
+                    type="number"
+                    min="1"
+                    max="1000"
+                    value={newCriteriaMax}
+                    onChange={(e) => setNewCriteriaMax(Number(e.target.value))}
+                    required
+                    className="text-indigo-600 font-bold"
+                  />
                 </div>
               </div>
               <DialogFooter className="pt-4 border-t">
@@ -136,25 +151,29 @@ export const CriteriaTab = ({
                     onClick={() => {
                       setEditingCriteria(cr);
                       setEditName(cr.name);
+                      setEditMaxScore(cr.maxScore || 100);
                     }}
                     className="h-6 w-6 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 dark:hover:bg-indigo-950/30"
-                    title="Rename criteria"
+                    title="Edit category details"
                   >
                     <Pencil className="h-3 w-3" />
                   </Button>
                 </div>
                 
                 <div className="flex items-center gap-3">
+                  <Badge variant="outline" className="font-semibold text-slate-500 text-[11px] border-slate-300">
+                    Max Score: {cr.maxScore || 100} pts
+                  </Badge>
                   {cr.isPrimary ? (
                     <Badge className="bg-amber-100 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 border-none font-semibold text-xs py-0.5">
-                      Primary Tiebreaker criteria
+                      Primary Tiebreaker
                     </Badge>
                   ) : (
                     <Button 
                       variant="ghost" 
                       size="sm" 
                       onClick={() => onSetPrimaryCriteria(cr.id)}
-                      className="h-5 text-xs text-indigo-600 dark:text-indigo-400 p-0 hover:bg-transparent hover:underline"
+                      className="h-5 text-xs text-indigo-600 dark:text-indigo-400 p-0 hover:bg-transparent hover:underline font-semibold"
                     >
                       Make Primary Tiebreaker
                     </Button>
@@ -193,19 +212,31 @@ export const CriteriaTab = ({
         <Dialog open={editingCriteria !== null} onOpenChange={(open) => !open && setEditingCriteria(null)}>
           <DialogContent className="sm:max-w-[425px]">
             <DialogHeader>
-              <DialogTitle className="text-xl font-bold">Rename Judging Criteria</DialogTitle>
+              <DialogTitle className="text-xl font-bold">Edit Judging Criteria</DialogTitle>
               <DialogDescription>
-                Provide a new label or title for this scoring metric.
+                Provide a new label or configure maximum point constraints for this scoring metric.
               </DialogDescription>
             </DialogHeader>
             <form onSubmit={handleEditSubmit} className="space-y-4 pt-2">
               <div className="space-y-2">
-                <Label htmlFor="edit-name" className="font-bold">New Criteria Label</Label>
+                <Label htmlFor="edit-name" className="font-bold">Criteria Label Name</Label>
                 <Input
                   id="edit-name"
                   placeholder="e.g. Stage Presence & Elegance"
                   value={editName}
                   onChange={(e) => setEditName(e.target.value)}
+                  required
+                />
+              </div>
+              <div className="space-y-2">
+                <Label htmlFor="edit-max" className="font-bold">Maximum Score</Label>
+                <Input
+                  id="edit-max"
+                  type="number"
+                  min="1"
+                  max="1000"
+                  value={editMaxScore}
+                  onChange={(e) => setEditMaxScore(Number(e.target.value))}
                   required
                 />
               </div>
