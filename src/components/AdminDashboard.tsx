@@ -34,7 +34,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
   // Event information state
   const [eventDetails, setEventDetails] = useState<EventInfo>({
-    title: 'Bank Pageant 2026',
+    title: 'RURAL BANK OF MEDINA Pageant 2026',
     theme: 'Synergy and Excellence in Financial Service',
     branch: 'Main Branch',
     venue: 'Grand Corporate Ballroom',
