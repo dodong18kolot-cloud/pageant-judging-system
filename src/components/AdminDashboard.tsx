@@ -90,7 +90,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     showSuccess('Contestant deleted from registry.');
   };
 
-  const handleAddJudge = (info: { username: string; fullName: string }) => {
+  const handleAddJudge = (info: { username: string; fullName: string; password?: string }) => {
     const allUsers = getDBData<User>('pageant_users');
     if (allUsers.some(u => u.username.toLowerCase() === info.username.trim().toLowerCase())) {
       showError('Username is already taken by another system user.');
@@ -102,7 +102,8 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
       username: info.username.toLowerCase().trim(),
       fullName: info.fullName,
       role: 'judge',
-      isActive: true
+      isActive: true,
+      password: info.password || '123456'
     };
 
     saveDBData('pageant_users', [...allUsers, created]);

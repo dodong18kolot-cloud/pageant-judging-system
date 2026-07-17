@@ -4,6 +4,7 @@ export interface User {
   fullName: string;
   role: 'admin' | 'judge';
   isActive: boolean;
+  password?: string;
 }
 
 export interface Contestant {
@@ -57,12 +58,7 @@ export interface AuditLog {
 }
 
 const DEFAULT_USERS: User[] = [
-  { id: 'admin1', username: 'admin', fullName: 'Pageant Director (Admin)', role: 'admin', isActive: true },
-  { id: 'j1', username: 'judge1', fullName: 'Ms. Sophia Loren', role: 'judge', isActive: true },
-  { id: 'j2', username: 'judge2', fullName: 'Mr. George Clooney', role: 'judge', isActive: true },
-  { id: 'j3', username: 'judge3', fullName: 'Miss Priyanka Chopra', role: 'judge', isActive: true },
-  { id: 'j4', username: 'judge4', fullName: 'Mx. RuPaul Charles', role: 'judge', isActive: true },
-  { id: 'j5', username: 'judge5', fullName: 'Ms. Tyra Banks', role: 'judge', isActive: true },
+  { id: 'admin1', username: 'admin', fullName: 'Pageant Director (Admin)', role: 'admin', isActive: true, password: 'admin' }
 ];
 
 const DEFAULT_CONTESTANTS: Contestant[] = [
@@ -112,7 +108,7 @@ export const initializeDB = (force = false) => {
         userFullName: 'System Initializer',
         action: 'DATABASE_SEED',
         timestamp: new Date().toISOString(),
-        details: 'Pre-populated database with default 5 judges, 10 contestants, and standard criteria.'
+        details: 'Pre-populated database with 1 admin user, 10 contestants, and standard criteria. No default judges created.'
       }
     ];
     localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(initialLogs));

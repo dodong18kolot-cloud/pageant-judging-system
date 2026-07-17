@@ -9,7 +9,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { User, Contestant, Criteria, Score, Submission } from '@/utils/db';
-import { Plus, Unlock, Trash2, Shield } from 'lucide-react';
+import { Plus, Unlock, Trash2, Shield, Eye, EyeOff } from 'lucide-react';
 
 interface JudgesTabProps {
   judges: User[];
@@ -17,7 +17,7 @@ interface JudgesTabProps {
   criteria: Criteria[];
   scores: Score[];
   submissions: Submission[];
-  onAddJudge: (judge: { username: string; fullName: string }) => void;
+  onAddJudge: (judge: { username: string; fullName: string; password?: string }) => void;
   onUnlockScores: (judgeId: string, contestantId: string) => void;
   onToggleJudge: (id: string, active: boolean) => void;
   onDeleteJudge: (id: string) => void;
@@ -35,13 +35,21 @@ export const JudgesTab = ({
   onDeleteJudge,
 }: JudgesTabProps) => {
   const [isOpen, setIsOpen] = useState(false);
-  const [newJudge, setNewJudge] = useState({ username: '', fullName: '' });
+  const [newJudge, setNewJudge] = useState({ username: '', fullName: '', password: '' });
+  const [showPasswords, setShowPasswords] = useState<Record<string, boolean>>({});
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     onAddJudge(newJudge);
-    setNewJudge({ username: '', fullName: '' });
+    setNewJudge({ username: '', fullName: '', password: '' });
     setIsOpen(false);
+  };
+
+  const togglePasswordVisibility = (judgeId: string) => {
+    setShowPasswords(prev => ({
+      ...prev,
+      [judgeId]: !prev[judgeId]
+    }));
   };
 
   const getMatrixScore = (judgeId: string, contestantId: string) => {
@@ -81,7 +89,7 @@ export const JudgesTab = ({
             <DialogContent>
               <DialogHeader>
                 <DialogTitle>Add New Official Judge</DialogTitle>
-                <DialogDescription>Create credentials for a certified panelist.</DialogDescription>
+                <DialogDescription>Create credentials and security password for a certified panelist.</DialogDescription>
               </DialogHeader>
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div className="space-y-1">
@@ -102,6 +110,17 @@ export const JudgesTab = ({
                     required 
                     value={newJudge.username}
                     onChange={(e) => setNewJudge({...newJudge, username: e.target.value})}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="judgePassword">Password / Secure Access Code</Label>
+                  <Input 
+                    id="judgePassword" 
+                    placeholder="secret123" 
+                    required 
+                    type="password"
+                    value={newJudge.password}
+                    onChange={(e) => setNewJudge({...newJudge, password: e.target.value})}
                   />
                 </div>
                 <DialogFooter>
@@ -126,37 +145,61 @@ export const JudgesTab = ({
                 <TableRow>
                   <TableHead className="font-bold">Official Name</TableHead>
                   <TableHead className="font-bold">Username Code</TableHead>
+                  <TableHead className="font-bold">Access Password</TableHead>
                   <TableHead className="text-center font-bold">Active Status</TableHead>
                   <TableHead className="text-right font-bold w-24">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {judges.map(judge => (
-                  <TableRow key={judge.id}>
-                    <TableCell className="font-extrabold text-slate-800 dark:text-slate-100">
-                      {judge.fullName}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs font-semibold text-slate-500">
-                      {judge.username}
-                    </TableCell>
-                    <TableCell className="text-center">
-                      <Switch 
-                        checked={judge.isActive} 
-                        onCheckedChange={(checked) => onToggleJudge(judge.id, checked)}
-                      />
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button 
-                        variant="ghost" 
-                        size="icon" 
-                        onClick={() => onDeleteJudge(judge.id)}
-                        className="text-red-500 hover:bg-red-50 hover:text-red-700"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
+                {judges.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center py-6 text-slate-500 text-sm">
+                      No official judges registered yet. Click &quot;Add Official Judge&quot; to register judges.
                     </TableCell>
                   </TableRow>
-                ))}
+                ) : (
+                  judges.map(judge => (
+                    <TableRow key={judge.id}>
+                      <TableCell className="font-extrabold text-slate-800 dark:text-slate-100">
+                        {judge.fullName}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs font-semibold text-slate-500">
+                        {judge.username}
+                      </TableCell>
+                      <TableCell className="font-mono text-xs font-semibold text-slate-600">
+                        <div className="flex items-center gap-2">
+                          <span>
+                            {showPasswords[judge.id] ? judge.password || 'N/A' : '••••••••'}
+                          </span>
+                          <Button 
+                            variant="ghost" 
+                            size="icon" 
+                            onClick={() => togglePasswordVisibility(judge.id)}
+                            className="h-6 w-6 text-slate-500"
+                          >
+                            {showPasswords[judge.id] ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
+                          </Button>
+                        </div>
+                      </TableCell>
+                      <TableCell className="text-center">
+                        <Switch 
+                          checked={judge.isActive} 
+                          onCheckedChange={(checked) => onToggleJudge(judge.id, checked)}
+                        />
+                      </TableCell>
+                      <TableCell className="text-right">
+                        <Button 
+                          variant="ghost" 
+                          size="icon" 
+                          onClick={() => onDeleteJudge(judge.id)}
+                          className="text-red-500 hover:bg-red-50 hover:text-red-700"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
               </TableBody>
             </Table>
           </CardContent>

@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { User, getDBData, setActiveSession } from '@/utils/db';
 import { showSuccess, showError } from '@/utils/toast';
-import { Sparkles, Trophy, ShieldAlert, KeyRound } from 'lucide-react';
+import { Trophy, KeyRound } from 'lucide-react';
 
 interface LoginProps {
   onLoginSuccess: (user: User) => void;
@@ -19,9 +19,12 @@ export const LoginScreen = ({ onLoginSuccess }: LoginProps) => {
     e.preventDefault();
     const users = getDBData<User>('pageant_users');
     
-    // Simplistic secure validation simulation
+    // Strict authentication check (matching both username and password)
     const matchedUser = users.find(
-      (u) => u.username.toLowerCase() === username.trim().toLowerCase() && u.isActive
+      (u) => 
+        u.username.toLowerCase() === username.trim().toLowerCase() && 
+        u.isActive &&
+        u.password === password
     );
 
     if (matchedUser) {
@@ -29,23 +32,13 @@ export const LoginScreen = ({ onLoginSuccess }: LoginProps) => {
       onLoginSuccess(matchedUser);
       showSuccess(`Welcome back, ${matchedUser.fullName}!`);
     } else {
-      showError('Invalid login credentials or inactive account.');
-    }
-  };
-
-  const triggerQuickLogin = (role: 'admin' | 'judge', name: string) => {
-    const users = getDBData<User>('pageant_users');
-    const matched = users.find((u) => u.role === role && u.username.includes(name));
-    if (matched) {
-      setActiveSession(matched);
-      onLoginSuccess(matched);
-      showSuccess(`Logged in as ${matched.fullName} (Demo Mode)`);
+      showError('Invalid credentials or inactive account.');
     }
   };
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-indigo-950 via-purple-900 to-slate-900 flex flex-col justify-center items-center p-4">
-      <div className="absolute top-4 right-4 text-xs text-white/40 font-mono">v1.2.0-secure-simulation</div>
+      <div className="absolute top-4 right-4 text-xs text-white/40 font-mono">v1.3.0-strict-auth</div>
       
       <div className="w-full max-w-md space-y-6">
         <div className="text-center space-y-2">
@@ -102,39 +95,6 @@ export const LoginScreen = ({ onLoginSuccess }: LoginProps) => {
             </CardFooter>
           </form>
         </Card>
-
-        {/* Demo Fast Login Accoutments */}
-        <div className="bg-slate-900/40 backdrop-blur-sm border border-slate-800 rounded-lg p-4 space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wider text-amber-400/80 flex items-center gap-1.5 justify-center">
-            <Sparkles className="h-3 w-3" /> Quick Access Sandbox Credentials
-          </p>
-          <div className="grid grid-cols-2 gap-2 text-xs">
-            <Button
-              onClick={() => triggerQuickLogin('admin', 'admin')}
-              variant="outline"
-              className="border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-900 hover:text-white justify-start"
-            >
-              <span className="w-2 h-2 rounded-full bg-rose-500 mr-2"></span>
-              Admin Control (admin)
-            </Button>
-            <Button
-              onClick={() => triggerQuickLogin('judge', '1')}
-              variant="outline"
-              className="border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-900 hover:text-white justify-start"
-            >
-              <span className="w-2 h-2 rounded-full bg-emerald-500 mr-2"></span>
-              Judge Sophia Loren
-            </Button>
-            <Button
-              onClick={() => triggerQuickLogin('judge', '2')}
-              variant="outline"
-              className="border-slate-800 bg-slate-950 text-slate-300 hover:bg-slate-900 hover:text-white justify-start col-span-2"
-            >
-              <span className="w-2 h-2 rounded-full bg-sky-500 mr-2"></span>
-              Judge George Clooney (judge2)
-            </Button>
-          </div>
-        </div>
       </div>
     </div>
   );
