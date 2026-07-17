@@ -6,7 +6,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, addAuditLog, initializeDB, getEventInfo, saveEventInfo } from '@/utils/db';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, addAuditLog, initializeDB, getEventInfo, saveEventInfo, getVotingStatus, saveVotingStatus, getVotes, resetVotesData } from '@/utils/db';
 import { showSuccess, showError } from '@/utils/toast';
 import { RankingsTab } from './RankingsTab';
 import { ContestantsTab } from './ContestantsTab';
@@ -14,7 +16,7 @@ import { JudgesTab } from './JudgesTab';
 import { CriteriaTab } from './CriteriaTab';
 import { AuditTrailTab } from './AuditTrailTab';
 import { 
-  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, HelpCircle, CheckSquare
+  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, HelpCircle, CheckSquare, QrCode, Play, Square, RotateCcw
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -32,11 +34,15 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [activeTab, setActiveTab] = useState('rankings');
 
+  // Voting specific states
+  const [votingStatus, setVotingStatusState] = useState<'open' | 'closed'>('closed');
+  const [currentVotes, setCurrentVotes] = useState<any[]>([]);
+
   // Event information state
   const [eventDetails, setEventDetails] = useState<EventInfo>({
-    title: 'RURAL BANK OF MEDINA Pageant 2026',
+    title: 'Bank Pageant 2026',
     theme: 'Synergy and Excellence in Financial Service',
-    branch: 'Main Branch',
+    branch: 'Main HQ Branch',
     venue: 'Grand Corporate Ballroom',
     date: 'December 18, 2026'
   });
@@ -54,6 +60,10 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     setSubmissions(getDBData<Submission>('pageant_submissions'));
     setLogs(getDBData<AuditLog>('pageant_logs'));
     setEventDetails(getEventInfo());
+    
+    // Load voting details
+    setVotingStatusState(getVotingStatus());
+    setCurrentVotes(getVotes());
   };
 
   const handleUpdateEventInfo = (e: React.FormEvent) => {
@@ -62,6 +72,32 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     addAuditLog(currentUser.id, currentUser.fullName, 'UPDATE_EVENT_INFO', `Updated event configuration: ${eventDetails.title}`);
     showSuccess('Successfully saved event brief information!');
     loadAllData();
+  };
+
+  const handleOpenVoting = () => {
+    saveVotingStatus('open');
+    setVotingStatusState('open');
+    addAuditLog(currentUser.id, currentUser.fullName, 'OPEN_VOTING', "Opened People's Choice Award Online Voting page.");
+    showSuccess("People's Choice Award voting is now OPEN!");
+    loadAllData();
+  };
+
+  const handleCloseVoting = () => {
+    saveVotingStatus('closed');
+    setVotingStatusState('closed');
+    addAuditLog(currentUser.id, currentUser.fullName, 'CLOSE_VOTING', "Closed People's Choice Award Online Voting page.");
+    showSuccess("People's Choice Award voting is now CLOSED!");
+    loadAllData();
+  };
+
+  const handleResetVotes = () => {
+    if (confirm("Are you absolutely sure you want to reset all People's Choice Award vote counts? This action will permanently wipe out employee vote records.")) {
+      resetVotesData();
+      localStorage.removeItem('pageant_device_voted'); // Reset lock on own device
+      addAuditLog(currentUser.id, currentUser.fullName, 'RESET_VOTES', "Wiped and reset all People's Choice Award votes.");
+      showSuccess("All People's Choice Award votes successfully reset!");
+      loadAllData();
+    }
   };
 
   const handleAddContestant = (info: { number: number; name: string; age: number; municipality: string; photo: string }) => {
@@ -94,7 +130,6 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     const index = list.findIndex(c => c.id === id);
     if (index === -1) return;
 
-    // Validate number conflict with other contestants
     const hasConflict = list.some(c => c.id !== id && c.number === updatedInfo.number);
     if (hasConflict) {
       showError(`Candidate number ${updatedInfo.number} is already taken by another contestant!`);
@@ -164,7 +199,6 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     const index = allUsers.findIndex(u => u.id === id);
     if (index === -1) return;
 
-    // Check conflict
     const hasConflict = allUsers.some(u => u.id !== id && u.username.toLowerCase() === updatedInfo.username.trim().toLowerCase());
     if (hasConflict) {
       showError('Username PIN is already registered by another user.');
@@ -330,11 +364,27 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     }
   };
 
+  // Live vote tabulation sorting logic
+  const sortedVotesList = contestants.map(c => {
+    const found = currentVotes.find(v => v.contestantId === c.id);
+    return {
+      contestant: c,
+      votes: found ? found.votes : 0
+    };
+  }).sort((a, b) => b.votes - a.votes);
+
+  const peopleChoiceWinner = sortedVotesList.length > 0 && sortedVotesList[0].votes > 0 ? sortedVotesList[0] : null;
+  const totalVotesCastSum = currentVotes.reduce((sum, v) => sum + v.votes, 0);
+
   // Helper variables for Dashboard Statistics widget
   const statTotalContestants = contestants.length;
   const statTotalJudges = judges.length;
   const statTotalDepartments = Array.from(new Set(contestants.map(c => c.municipality.trim()))).filter(Boolean).length;
   const statTotalSubmissions = submissions.filter(s => s.isFinal).length;
+
+  // Formulate absolute path QR Code URL
+  const publicVoteUrl = `${window.location.origin}/vote`;
+  const qrCodeImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(publicVoteUrl)}`;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
@@ -409,7 +459,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <TabsList className="grid grid-cols-2 md:grid-cols-5 w-full md:w-auto gap-1">
+            <TabsList className="grid grid-cols-2 md:grid-cols-6 w-full md:w-auto gap-1">
               <TabsTrigger value="rankings" className="font-bold">
                 <BarChart3 className="h-4 w-4 mr-1.5" /> Rankings
               </TabsTrigger>
@@ -418,6 +468,9 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
               </TabsTrigger>
               <TabsTrigger value="judges" className="font-bold">
                 <Lock className="h-4 w-4 mr-1.5" /> Judges Matrix
+              </TabsTrigger>
+              <TabsTrigger value="voting" className="font-bold">
+                <QrCode className="h-4 w-4 mr-1.5 text-indigo-600" /> Online Voting
               </TabsTrigger>
               <TabsTrigger value="criteria" className="font-bold">
                 <Sliders className="h-4 w-4 mr-1.5" /> Configuration
@@ -468,6 +521,159 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
               onToggleJudge={handleToggleJudge}
               onDeleteJudge={handleDeleteJudge}
             />
+          </TabsContent>
+
+          {/* Tab 3.5: Online Voting tab (NEW MODULE) */}
+          <TabsContent value="voting" className="space-y-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+              
+              {/* Controls Column */}
+              <div className="lg:col-span-4 space-y-6">
+                
+                {/* Voting Status Panel */}
+                <Card className="shadow-md border">
+                  <CardHeader className="bg-slate-50 border-b">
+                    <CardTitle className="text-base font-bold flex items-center gap-1.5">
+                      <QrCode className="h-5 w-5 text-indigo-600" /> Voting Configuration
+                    </CardTitle>
+                    <CardDescription>Toggle people's choice voting or wipe vote counts.</CardDescription>
+                  </CardHeader>
+                  <CardContent className="pt-6 space-y-4">
+                    <div className="flex justify-between items-center bg-slate-100 p-3.5 rounded-xl border">
+                      <span className="font-bold text-slate-600 text-sm">VOTING STATUS:</span>
+                      {votingStatus === 'open' ? (
+                        <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs px-2.5 py-1">
+                          🟢 OPEN
+                        </Badge>
+                      ) : (
+                        <Badge className="bg-red-500 hover:bg-red-600 text-white font-black text-xs px-2.5 py-1">
+                          🔴 CLOSED
+                        </Badge>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-2.5">
+                      {votingStatus === 'closed' ? (
+                        <Button 
+                          onClick={handleOpenVoting} 
+                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold gap-1"
+                        >
+                          <Play className="h-4 w-4" /> Open Voting Portal
+                        </Button>
+                      ) : (
+                        <Button 
+                          onClick={handleCloseVoting} 
+                          className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold gap-1"
+                        >
+                          <Square className="h-4 w-4" /> Close Voting Portal
+                        </Button>
+                      )}
+                      
+                      <Button 
+                        variant="outline" 
+                        onClick={handleResetVotes} 
+                        className="w-full border-slate-300 font-bold gap-1 text-red-600 hover:bg-red-50 hover:text-red-700"
+                      >
+                        <RotateCcw className="h-4 w-4" /> Reset Votes
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+
+                {/* QR Code Card Panel */}
+                {votingStatus === 'open' && (
+                  <Card className="shadow-md border border-indigo-500/10 overflow-hidden text-center">
+                    <CardHeader className="bg-indigo-50/50 border-b">
+                      <CardTitle className="text-sm font-bold text-indigo-900">QR Code Scanner</CardTitle>
+                      <CardDescription className="text-xs">Have bank employees scan this QR Code to vote on their mobile phones!</CardDescription>
+                    </CardHeader>
+                    <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
+                      <div className="bg-white p-3 rounded-2xl shadow border border-slate-200">
+                        <img 
+                          src={qrCodeImageUrl} 
+                          alt="Online Voting QR Code" 
+                          className="w-48 h-48"
+                        />
+                      </div>
+                      <div className="text-xs font-mono bg-slate-100 p-2 rounded text-slate-500 select-all font-semibold max-w-full truncate">
+                        {publicVoteUrl}
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+
+              {/* Leaderboard/Realtime Monitor Column */}
+              <div className="lg:col-span-8 space-y-6">
+                
+                {/* Highlight People's Choice Winner */}
+                {peopleChoiceWinner && (
+                  <Card className="relative overflow-hidden bg-gradient-to-r from-yellow-50 to-amber-100/10 border-2 border-yellow-500 shadow-md">
+                    <div className="absolute top-0 right-0 bg-yellow-500 text-slate-950 text-center font-black py-1 px-4 text-xs uppercase tracking-widest rounded-bl-lg">
+                      🏆 Leading People's Choice Award
+                    </div>
+                    <CardContent className="p-6 flex items-center gap-6">
+                      <div className="h-20 w-20 rounded-full overflow-hidden border-2 border-yellow-500 shadow-lg bg-slate-200">
+                        <img 
+                          src={peopleChoiceWinner.contestant.photo} 
+                          alt={peopleChoiceWinner.contestant.name}
+                          className="h-full w-full object-cover"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <span className="text-xs text-yellow-700 font-extrabold uppercase">Candidate #{peopleChoiceWinner.contestant.number}</span>
+                        <h3 className="text-xl font-black">{peopleChoiceWinner.contestant.name}</h3>
+                        <p className="text-xs text-slate-500 font-semibold">{peopleChoiceWinner.contestant.municipality}</p>
+                      </div>
+                      <div className="ml-auto text-right">
+                        <span className="text-xs text-slate-400 block font-bold uppercase">Audited Votes</span>
+                        <span className="text-3xl font-black text-yellow-600">{peopleChoiceWinner.votes}</span>
+                      </div>
+                    </CardContent>
+                  </Card>
+                )}
+
+                {/* Audit Monitor Standings Table */}
+                <Card className="shadow-md border">
+                  <CardHeader className="bg-slate-50 border-b">
+                    <CardTitle className="text-base font-bold flex justify-between items-center">
+                      <span>Live Audit Vote Standings</span>
+                      <Badge className="bg-slate-200 text-slate-700 font-mono hover:bg-slate-200 border-none font-bold text-xs py-0.5 px-2">
+                        Total Cast: {totalVotesCastSum} votes
+                      </Badge>
+                    </CardTitle>
+                    <CardDescription>
+                      Ranking computed instantly in real-time. This table is strictly visible ONLY to authorized system admin.
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="p-0 overflow-x-auto">
+                    <Table>
+                      <TableHeader className="bg-slate-100/50">
+                        <TableRow>
+                          <TableHead className="w-16 text-center font-bold">Rank</TableHead>
+                          <TableHead className="w-20 text-center font-bold">No.</TableHead>
+                          <TableHead className="font-bold">Full Name</TableHead>
+                          <TableHead className="font-bold">Department</TableHead>
+                          <TableHead className="text-right font-bold text-indigo-600 pr-6">Total Votes</TableHead>
+                        </TableRow>
+                      </TableHeader>
+                      <TableBody>
+                        {sortedVotesList.map((item, index) => (
+                          <TableRow key={item.contestant.id}>
+                            <TableCell className="text-center font-black text-slate-500">#{index + 1}</TableCell>
+                            <TableCell className="text-center font-extrabold text-indigo-600">#{item.contestant.number}</TableCell>
+                            <TableCell className="font-extrabold text-slate-800 dark:text-slate-100">{item.contestant.name}</TableCell>
+                            <TableCell className="font-medium text-slate-500">{item.contestant.municipality}</TableCell>
+                            <TableCell className="text-right font-black text-lg text-indigo-600 pr-6">{item.votes} Votes</TableCell>
+                          </TableRow>
+                        ))}
+                      </TableBody>
+                    </Table>
+                  </CardContent>
+                </Card>
+              </div>
+
+            </div>
           </TabsContent>
 
           {/* Tab 4: Configuration & Formulas */}

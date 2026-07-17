@@ -66,6 +66,11 @@ export interface EventInfo {
   date: string;
 }
 
+export interface VoteRecord {
+  contestantId: string;
+  votes: number;
+}
+
 const DEFAULT_USERS: User[] = [
   { id: 'admin1', username: 'admin', fullName: 'Pageant Director (Admin)', role: 'admin', isActive: true, password: 'admin' }
 ];
@@ -108,6 +113,8 @@ const STORAGE_KEYS = {
   LOGS: 'pageant_logs',
   SESSION: 'pageant_session',
   EVENT_INFO: 'pageant_event_info',
+  VOTING_STATUS: 'pageant_voting_status',
+  VOTES: 'pageant_votes',
 };
 
 export const initializeDB = (force = false) => {
@@ -119,6 +126,8 @@ export const initializeDB = (force = false) => {
     localStorage.setItem(STORAGE_KEYS.COMMENTS, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEYS.SUBMISSIONS, JSON.stringify([]));
     localStorage.setItem(STORAGE_KEYS.EVENT_INFO, JSON.stringify(DEFAULT_EVENT_INFO));
+    localStorage.setItem(STORAGE_KEYS.VOTING_STATUS, JSON.stringify('closed'));
+    localStorage.setItem(STORAGE_KEYS.VOTES, JSON.stringify([]));
     
     const initialLogs: AuditLog[] = [
       {
@@ -127,7 +136,7 @@ export const initializeDB = (force = false) => {
         userFullName: 'System Initializer',
         action: 'DATABASE_SEED',
         timestamp: new Date().toISOString(),
-        details: 'Pre-populated database with 1 admin user, 10 contestants, standard criteria, and default event info.'
+        details: 'Pre-populated database with 1 admin user, 10 contestants, standard criteria, default event info, and voting status.'
       }
     ];
     localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(initialLogs));
@@ -136,6 +145,15 @@ export const initializeDB = (force = false) => {
     if (!localStorage.getItem(STORAGE_KEYS.EVENT_INFO)) {
       localStorage.setItem(STORAGE_KEYS.EVENT_INFO, JSON.stringify(DEFAULT_EVENT_INFO));
     }
+    // Check and set default voting status if not found
+    if (!localStorage.getItem(STORAGE_KEYS.VOTING_STATUS)) {
+      localStorage.setItem(STORAGE_KEYS.VOTING_STATUS, JSON.stringify('closed'));
+    }
+    // Check and set default votes if not found
+    if (!localStorage.getItem(STORAGE_KEYS.VOTES)) {
+      localStorage.setItem(STORAGE_KEYS.VOTES, JSON.stringify([]));
+    }
+    
     const usersStr = localStorage.getItem(STORAGE_KEYS.USERS);
     if (usersStr) {
       try {
@@ -210,4 +228,38 @@ export const setActiveSession = (user: User | null) => {
     }
     localStorage.removeItem(STORAGE_KEYS.SESSION);
   }
+};
+
+// Voting specific helpers
+export const getVotingStatus = (): 'open' | 'closed' => {
+  const status = localStorage.getItem(STORAGE_KEYS.VOTING_STATUS);
+  return status ? JSON.parse(status) : 'closed';
+};
+
+export const saveVotingStatus = (status: 'open' | 'closed') => {
+  localStorage.setItem(STORAGE_KEYS.VOTING_STATUS, JSON.stringify(status));
+};
+
+export const getVotes = (): VoteRecord[] => {
+  const votes = localStorage.getItem(STORAGE_KEYS.VOTES);
+  return votes ? JSON.parse(votes) : [];
+};
+
+export const saveVotes = (votes: VoteRecord[]) => {
+  localStorage.setItem(STORAGE_KEYS.VOTES, JSON.stringify(votes));
+};
+
+export const recordVote = (contestantId: string) => {
+  const votes = getVotes();
+  const existing = votes.find(v => v.contestantId === contestantId);
+  if (existing) {
+    existing.votes += 1;
+  } else {
+    votes.push({ contestantId, votes: 1 });
+  }
+  saveVotes(votes);
+};
+
+export const resetVotesData = () => {
+  saveVotes([]);
 };
