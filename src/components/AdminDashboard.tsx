@@ -413,9 +413,9 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   const statTotalDepartments = Array.from(new Set(contestants.map(c => c.municipality.trim()))).filter(Boolean).length;
   const statTotalSubmissions = submissions.filter(s => s.isFinal).length;
 
-  // Fully dynamic voting URLs resolved on render to avoid local testing re-declaration errors
-  const publicVoteUrl = typeof window !== 'undefined' ? `${window.location.origin}/vote` : '';
-  const qrCodeImageUrl = publicVoteUrl ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(publicVoteUrl)}` : '';
+  // Set the QR Code and copy URL to point explicitly to the production address
+  const publicVoteUrl = 'https://pageant-judging-system.vercel.app/vote';
+  const qrCodeImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(publicVoteUrl)}`;
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
