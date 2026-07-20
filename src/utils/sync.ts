@@ -6,10 +6,33 @@ import { VoteRecord, getVotingStatus, saveVotingStatus, getVotes, saveVotes } fr
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// Create a single Supabase instance
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
 const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
+
+// Mock safety proxy to completely prevent initialization/runtime crashes if credentials are not provided yet.
+const mockSupabase = {
+  channel: () => ({
+    on: () => mockSupabase.channel(),
+    subscribe: () => ({})
+  }),
+  removeChannel: () => {},
+  from: () => ({
+    select: () => ({
+      eq: () => ({
+        maybeSingle: async () => ({ data: null, error: null })
+      })
+    }),
+    upsert: async () => ({ error: null }),
+    insert: async () => ({ error: null }),
+    delete: () => ({
+      neq: async () => ({ error: null })
+    })
+  })
+} as any;
+
+// Only instantiate the real Supabase client if the credentials are present
+export const supabase = isSupabaseConfigured
+  ? createClient(supabaseUrl, supabaseAnonKey)
+  : mockSupabase;
 
 /**
  * Gets the global voting status from Supabase with local storage fallback.
