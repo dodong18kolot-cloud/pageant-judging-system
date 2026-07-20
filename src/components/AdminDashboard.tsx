@@ -8,7 +8,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, addAuditLog, initializeDB, getEventInfo, saveEventInfo, getVotingStatus, saveVotingStatus, getVotes, resetVotesData } from '@/utils/db';
+import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, addAuditLog, initializeDB, getEventInfo, saveEventInfo } from '@/utils/db';
+import { getGlobalVotingStatus, setGlobalVotingStatus, getGlobalVotes, resetGlobalVotes } from '@/utils/sync';
 import { showSuccess, showError } from '@/utils/toast';
 import { RankingsTab } from './RankingsTab';
 import { ContestantsTab } from './ContestantsTab';
@@ -16,7 +17,7 @@ import { JudgesTab } from './JudgesTab';
 import { CriteriaTab } from './CriteriaTab';
 import { AuditTrailTab } from './AuditTrailTab';
 import { 
-  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, HelpCircle, CheckSquare, QrCode, Play, Square, RotateCcw
+  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, CheckSquare, QrCode, Play, Square, RotateCcw
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -37,6 +38,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   // Voting specific states
   const [votingStatus, setVotingStatusState] = useState<'open' | 'closed'>('closed');
   const [currentVotes, setCurrentVotes] = useState<any[]>([]);
+  const [isLoadingVotes, setIsLoadingVotes] = useState(false);
 
   // Event information state
   const [eventDetails, setEventDetails] = useState<EventInfo>({
@@ -49,9 +51,16 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
   useEffect(() => {
     loadAllData();
+
+    // Polling interval to keep voting status and votes completely synced in real-time
+    const interval = setInterval(() => {
+      syncVotingAndVotesData();
+    }, 4000);
+
+    return () => clearInterval(interval);
   }, []);
 
-  const loadAllData = () => {
+  const loadAllData = async () => {
     setContestants(getDBData<Contestant>('pageant_contestants'));
     setCriteria(getDBData<Criteria>('pageant_criteria'));
     setJudges(getDBData<User>('pageant_users').filter(u => u.role === 'judge'));
@@ -61,9 +70,19 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     setLogs(getDBData<AuditLog>('pageant_logs'));
     setEventDetails(getEventInfo());
     
-    // Load voting details
-    setVotingStatusState(getVotingStatus());
-    setCurrentVotes(getVotes());
+    // Sync shared variables
+    await syncVotingAndVotesData();
+  };
+
+  const syncVotingAndVotesData = async () => {
+    try {
+      const status = await getGlobalVotingStatus();
+      setVotingStatusState(status);
+      const votes = await getGlobalVotes();
+      setCurrentVotes(votes);
+    } catch (e) {
+      console.warn("Failed to perform background sync:", e);
+    }
   };
 
   const handleUpdateEventInfo = (e: React.FormEvent) => {
@@ -74,29 +93,33 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     loadAllData();
   };
 
-  const handleOpenVoting = () => {
-    saveVotingStatus('open');
+  const handleOpenVoting = async () => {
+    setIsLoadingVotes(true);
+    await setGlobalVotingStatus('open');
     setVotingStatusState('open');
     addAuditLog(currentUser.id, currentUser.fullName, 'OPEN_VOTING', "Opened People's Choice Award Online Voting page.");
     showSuccess("People's Choice Award voting is now OPEN!");
-    loadAllData();
+    setIsLoadingVotes(false);
   };
 
-  const handleCloseVoting = () => {
-    saveVotingStatus('closed');
+  const handleCloseVoting = async () => {
+    setIsLoadingVotes(true);
+    await setGlobalVotingStatus('closed');
     setVotingStatusState('closed');
     addAuditLog(currentUser.id, currentUser.fullName, 'CLOSE_VOTING', "Closed People's Choice Award Online Voting page.");
     showSuccess("People's Choice Award voting is now CLOSED!");
-    loadAllData();
+    setIsLoadingVotes(false);
   };
 
-  const handleResetVotes = () => {
-    if (confirm("Are you absolutely sure you want to reset all People's Choice Award vote counts? This action will permanently wipe out employee vote records.")) {
-      resetVotesData();
+  const handleResetVotes = async () => {
+    if (confirm("Are you absolutely sure you want to reset all People's Choice Award vote counts? This action will permanently wipe out employee vote records from the central database.")) {
+      setIsLoadingVotes(true);
+      await resetGlobalVotes();
       localStorage.removeItem('pageant_device_voted'); // Reset lock on own device
       addAuditLog(currentUser.id, currentUser.fullName, 'RESET_VOTES', "Wiped and reset all People's Choice Award votes.");
       showSuccess("All People's Choice Award votes successfully reset!");
-      loadAllData();
+      await syncVotingAndVotesData();
+      setIsLoadingVotes(false);
     }
   };
 
@@ -556,6 +579,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                       {votingStatus === 'closed' ? (
                         <Button 
                           onClick={handleOpenVoting} 
+                          disabled={isLoadingVotes}
                           className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold gap-1"
                         >
                           <Play className="h-4 w-4" /> Open Voting Portal
@@ -563,6 +587,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                       ) : (
                         <Button 
                           onClick={handleCloseVoting} 
+                          disabled={isLoadingVotes}
                           className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold gap-1"
                         >
                           <Square className="h-4 w-4" /> Close Voting Portal
@@ -572,6 +597,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                       <Button 
                         variant="outline" 
                         onClick={handleResetVotes} 
+                        disabled={isLoadingVotes}
                         className="w-full border-slate-300 font-bold gap-1 text-red-600 hover:bg-red-50 hover:text-red-700"
                       >
                         <RotateCcw className="h-4 w-4" /> Reset Votes

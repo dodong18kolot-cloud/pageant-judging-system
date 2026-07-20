@@ -4,15 +4,17 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Contestant, getDBData, getVotingStatus, getEventInfo, getVotes, recordVote } from '@/utils/db';
+import { Contestant, getDBData, getEventInfo } from '@/utils/db';
+import { getGlobalVotingStatus, getGlobalVotes, recordGlobalVote } from '@/utils/sync';
 import { showSuccess, showError } from '@/utils/toast';
-import { Trophy, CheckCircle, Sparkles, AlertTriangle, Calendar, MapPin, Landmark } from 'lucide-react';
+import { Trophy, CheckCircle, Sparkles, AlertTriangle, Calendar, MapPin } from 'lucide-react';
 
 export const VotePage = () => {
   const [contestants, setContestants] = useState<Contestant[]>([]);
   const [votingOpen, setVotingOpen] = useState(false);
   const [hasVoted, setHasVoted] = useState(false);
   const [eventInfo, setEventInfo] = useState({ title: '', theme: '', branch: '', venue: '', date: '' });
+  const [isLoading, setIsLoading] = useState(true);
   
   // Dialog controls
   const [selectedContestant, setSelectedContestant] = useState<Contestant | null>(null);
@@ -25,25 +27,43 @@ export const VotePage = () => {
 
   useEffect(() => {
     loadVotingState();
+
+    // Set up polling interval to check voting status in real-time every 5 seconds
+    const interval = setInterval(() => {
+      syncVotingStatus();
+    }, 5000);
+
+    return () => clearInterval(interval);
   }, []);
 
-  const loadVotingState = () => {
+  const loadVotingState = async () => {
+    setIsLoading(true);
     const activeContestants = getDBData<Contestant>('pageant_contestants').filter(c => c.isActive);
     setContestants(activeContestants);
-    
-    const status = getVotingStatus();
-    setVotingOpen(status === 'open');
     setEventInfo(getEventInfo());
 
-    // Check device local storage for vote restriction
+    // Check device local storage for vote restriction (one vote per device)
     const deviceVoted = localStorage.getItem('pageant_device_voted');
     if (deviceVoted) {
       setHasVoted(true);
     }
 
+    await syncVotingStateWithVotes(activeContestants);
+    setIsLoading(false);
+  };
+
+  const syncVotingStatus = async () => {
+    const status = await getGlobalVotingStatus();
+    setVotingOpen(status === 'open');
+  };
+
+  const syncVotingStateWithVotes = async (activeContestants: Contestant[]) => {
+    const status = await getGlobalVotingStatus();
+    setVotingOpen(status === 'open');
+
     // If closed, let's compute People's Choice Winner to showcase on this page!
     if (status === 'closed') {
-      const votes = getVotes();
+      const votes = await getGlobalVotes();
       if (votes.length > 0) {
         const sorted = [...votes].sort((a, b) => b.votes - a.votes);
         const top = sorted[0];
@@ -67,19 +87,32 @@ export const VotePage = () => {
     setShowConfirm(true);
   };
 
-  const handleConfirmVote = () => {
+  const handleConfirmVote = async () => {
     if (!selectedContestant) return;
     
-    // Save vote to local database
-    recordVote(selectedContestant.id);
+    // Verify voting status is still open globally before proceeding
+    const currentStatus = await getGlobalVotingStatus();
+    if (currentStatus !== 'open') {
+      showError("Sorry, voting has just been closed by the Administrator.");
+      setVotingOpen(false);
+      setShowConfirm(false);
+      return;
+    }
 
-    // Save device lock flag to remember user has voted
-    localStorage.setItem('pageant_device_voted', 'true');
-    setHasVoted(true);
+    try {
+      // Save vote to central database
+      await recordGlobalVote(selectedContestant.id);
 
-    showSuccess(`Your vote for Candidate No. ${selectedContestant.number} has been recorded!`);
-    setShowConfirm(false);
-    setVoteSubmitted(true);
+      // Save device lock flag to remember user has voted
+      localStorage.setItem('pageant_device_voted', 'true');
+      setHasVoted(true);
+
+      showSuccess(`Your vote for Candidate No. ${selectedContestant.number} has been recorded!`);
+      setShowConfirm(false);
+      setVoteSubmitted(true);
+    } catch (e) {
+      showError("Failed to record vote centrally. Please check your internet connection.");
+    }
   };
 
   return (
@@ -110,8 +143,12 @@ export const VotePage = () => {
           </div>
         </div>
 
-        {/* Voting Status State Handler */}
-        {!votingOpen ? (
+        {isLoading ? (
+          <div className="text-center py-12">
+            <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-indigo-500 mx-auto mb-4"></div>
+            <p className="text-slate-400 text-sm">Accessing central pageant registry...</p>
+          </div>
+        ) : !votingOpen ? (
           <div className="space-y-6">
             <Card className="bg-slate-950 border-red-500/20 text-white p-8 text-center space-y-4 shadow-xl">
               <div className="inline-flex p-3 bg-red-500/10 rounded-full text-red-500 border border-red-500/20">
@@ -127,7 +164,7 @@ export const VotePage = () => {
 
             {/* Showcase the People's Choice Winner directly on the public page when closed! */}
             {peopleChoiceWinner && (
-              <Card className="relative overflow-hidden bg-gradient-to-b from-yellow-950/40 via-slate-950 to-slate-950 border-2 border-yellow-500/40 shadow-2xl rounded-2xl max-w-md mx-auto">
+              <Card className="relative overflow-hidden bg-gradient-to-b from-yellow-950/40 via-slate-950 to-slate-950 border-2 border-yellow-500/40 shadow-2xl rounded-2xl max-w-md mx-auto animate-pulse">
                 <div className="absolute top-0 inset-x-0 bg-yellow-500 text-slate-950 text-center font-black py-1 text-xs uppercase tracking-widest flex items-center justify-center gap-1">
                   <Trophy className="h-3 w-3" /> People's Choice Award Winner
                 </div>
@@ -165,7 +202,7 @@ export const VotePage = () => {
             </div>
           </Card>
         ) : (
-          <div className="space-y-6">
+          <div className="space-y-6 animate-fade-in">
             <div className="text-center">
               <h2 className="text-xl font-bold">Cast Your Vote</h2>
               <p className="text-slate-400 text-xs mt-1">Select your favorite bank candidate below. Each employee is limited to exactly 1 vote.</p>
