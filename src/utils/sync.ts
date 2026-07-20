@@ -7,10 +7,14 @@ import { VoteRecord, getDBData, saveDBData } from './db';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// Create and export the real client instance
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
-
 export const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
+
+// Provide mock placeholder credentials during local development if credentials are not yet set
+const actualUrl = isSupabaseConfigured ? supabaseUrl : 'https://placeholder-endpoint-for-crowncast.supabase.co';
+const actualKey = isSupabaseConfigured ? supabaseAnonKey : 'placeholder-anon-key';
+
+// Create and export the client instance safely
+export const supabase = createClient(actualUrl, actualKey);
 
 /**
  * Custom event dispatcher to force React re-renders when data syncs from Supabase
