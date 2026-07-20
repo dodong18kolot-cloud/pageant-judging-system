@@ -47,16 +47,8 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     date: 'December 18, 2026'
   });
 
-  // Dynamic QR Code generation based on current browser origin
-  const [publicVoteUrl, setPublicVoteUrl] = useState('');
-  const [qrCodeImageUrl, setQrCodeImageUrl] = useState('');
-
   useEffect(() => {
     loadAllData();
-    // Dynamically calculate origin when client loads
-    const originUrl = `${window.location.origin}/vote`;
-    setPublicVoteUrl(originUrl);
-    setQrCodeImageUrl(`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(originUrl)}`);
   }, []);
 
   const loadAllData = () => {
@@ -389,6 +381,10 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   const statTotalJudges = judges.length;
   const statTotalDepartments = Array.from(new Set(contestants.map(c => c.municipality.trim()))).filter(Boolean).length;
   const statTotalSubmissions = submissions.filter(s => s.isFinal).length;
+
+  // Fully dynamic voting URLs resolved on render to avoid local testing re-declaration errors
+  const publicVoteUrl = typeof window !== 'undefined' ? `${window.location.origin}/vote` : '';
+  const qrCodeImageUrl = publicVoteUrl ? `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(publicVoteUrl)}` : '';
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
