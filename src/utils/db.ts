@@ -1,3 +1,5 @@
+import { pushLocalMutation, pushLocalDelete, broadcastDataChange } from './sync';
+
 export interface User {
   id: string;
   username: string;
@@ -140,6 +142,14 @@ export const initializeDB = (force = false) => {
       }
     ];
     localStorage.setItem(STORAGE_KEYS.LOGS, JSON.stringify(initialLogs));
+
+    // Seed to Supabase if config is ready
+    pushLocalMutation('pageant_users', DEFAULT_USERS);
+    pushLocalMutation('pageant_contestants', DEFAULT_CONTESTANTS);
+    pushLocalMutation('pageant_criteria', DEFAULT_CRITERIA);
+    pushLocalMutation('pageant_event_info', DEFAULT_EVENT_INFO);
+    pushLocalMutation('pageant_voting_status', 'closed');
+    pushLocalMutation('pageant_logs', initialLogs);
   } else {
     // Check and set default event info if not found
     if (!localStorage.getItem(STORAGE_KEYS.EVENT_INFO)) {
@@ -193,10 +203,19 @@ export const getEventInfo = (): EventInfo => {
 
 export const saveEventInfo = (info: EventInfo) => {
   localStorage.setItem(STORAGE_KEYS.EVENT_INFO, JSON.stringify(info));
+  pushLocalMutation('pageant_event_info', info);
 };
 
 export const saveDBData = <T>(key: string, data: T[]) => {
   localStorage.setItem(key, JSON.stringify(data));
+  pushLocalMutation(key, data);
+};
+
+export const deleteDBItem = (key: string, idField: string, idValue: string) => {
+  const current = getDBData<any>(key);
+  const filtered = current.filter(item => item[idField] !== idValue);
+  localStorage.setItem(key, JSON.stringify(filtered));
+  pushLocalDelete(key, idField, idValue);
 };
 
 export const addAuditLog = (userId: string, userFullName: string, action: string, details: string) => {

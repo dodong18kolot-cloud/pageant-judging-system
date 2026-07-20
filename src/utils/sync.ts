@@ -1,50 +1,189 @@
 "use client";
 
-import { VoteRecord, getVotingStatus, saveVotingStatus, getVotes, saveVotes, recordVote, resetVotesData } from './db';
+import { createClient } from '@supabase/supabase-js';
+import { VoteRecord, getDBData, saveDBData } from './db';
 
-// Force configuration to true to bypass warning banners and keep everything local
-export const isSupabaseConfigured = true;
+// Access Supabase credentials directly from Vite environment variables
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// Mock safety proxy to keep subscriptions from crashing while keeping them harmlessly inactive
-export const supabase = {
-  channel: () => ({
-    on: () => supabase.channel(),
-    subscribe: () => ({})
-  }),
-  removeChannel: () => {}
-} as any;
+// Create and export the real client instance
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+export const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
 
 /**
- * Gets the global voting status from LocalStorage.
+ * Custom event dispatcher to force React re-renders when data syncs from Supabase
+ */
+export function broadcastDataChange() {
+  window.dispatchEvent(new CustomEvent('crowncast-db-sync'));
+}
+
+/**
+ * Initialize background listeners that fetch initial database states and bind real-time event subscriptions.
+ */
+export async function startRealtimeSync() {
+  if (!isSupabaseConfigured) return;
+
+  const tablesToSync = [
+    { name: 'pageant_voting_status', localKey: 'pageant_voting_status_raw' },
+    { name: 'pageant_event_info', localKey: 'pageant_event_info_raw' },
+    { name: 'pageant_users', localKey: 'pageant_users' },
+    { name: 'pageant_contestants', localKey: 'pageant_contestants' },
+    { name: 'pageant_criteria', localKey: 'pageant_criteria' },
+    { name: 'pageant_scores', localKey: 'pageant_scores' },
+    { name: 'pageant_comments', localKey: 'pageant_comments' },
+    { name: 'pageant_submissions', localKey: 'pageant_submissions' },
+    { name: 'pageant_logs', localKey: 'pageant_logs' },
+    { name: 'pageant_votes', localKey: 'pageant_votes' }
+  ];
+
+  // Helper to fetch and cache a table
+  const fetchAndCacheTable = async (table: string, localKey: string) => {
+    try {
+      const { data, error } = await supabase.from(table).select('*');
+      if (error) throw error;
+      if (data) {
+        if (table === 'pageant_voting_status') {
+          const globalStatus = data.find(r => r.id === 'global')?.status || 'closed';
+          localStorage.setItem('pageant_voting_status', JSON.stringify(globalStatus));
+        } else if (table === 'pageant_event_info') {
+          const globalEvent = data[0] || null;
+          if (globalEvent) {
+            localStorage.setItem('pageant_event_info', JSON.stringify(globalEvent));
+          }
+        } else {
+          localStorage.setItem(localKey, JSON.stringify(data));
+        }
+      }
+    } catch (err) {
+      console.warn(`Initial sync failed for ${table}:`, err);
+    }
+  };
+
+  // Perform initial load for all tables concurrently
+  await Promise.all(tablesToSync.map(t => fetchAndCacheTable(t.name, t.localKey)));
+  broadcastDataChange();
+
+  // Setup generic realtime listener channel for instantaneous cross-device push updates
+  const channel = supabase
+    .channel('db-all-changes')
+    .on('postgres_changes', { event: '*', schema: 'public' }, async (payload) => {
+      const { table } = payload;
+      const match = tablesToSync.find(t => t.name === table);
+      if (match) {
+        await fetchAndCacheTable(match.name, match.localKey);
+        broadcastDataChange();
+      }
+    })
+    .subscribe();
+
+  return () => {
+    supabase.removeChannel(channel);
+  };
+}
+
+/**
+ * Synchronizes local mutation outputs to Supabase directly.
+ */
+export async function pushLocalMutation(table: string, data: any) {
+  if (!isSupabaseConfigured) return;
+  try {
+    // Determine mapping formats for structural settings
+    if (table === 'pageant_voting_status') {
+      const statusValue = typeof data === 'string' ? data : 'closed';
+      await supabase.from('pageant_voting_status').upsert({ id: 'global', status: statusValue });
+    } else if (table === 'pageant_event_info') {
+      await supabase.from('pageant_event_info').upsert({ id: 'global', ...data });
+    } else {
+      // Direct array mapping upserts
+      const items = Array.isArray(data) ? data : [data];
+      if (items.length > 0) {
+        await supabase.from(table).upsert(items);
+      }
+    }
+  } catch (err) {
+    console.error(`Mutation write-through failed for table ${table}:`, err);
+  }
+}
+
+/**
+ * Sync helper deletes.
+ */
+export async function pushLocalDelete(table: string, idField: string, idValue: string) {
+  if (!isSupabaseConfigured) return;
+  try {
+    await supabase.from(table).delete().eq(idField, idValue);
+  } catch (err) {
+    console.error(`Deletion write-through failed for table ${table}:`, err);
+  }
+}
+
+/**
+ * Gets global voting status.
  */
 export async function getGlobalVotingStatus(): Promise<'open' | 'closed'> {
-  return getVotingStatus();
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('pageant_voting_status').select('*').eq('id', 'global').single();
+    if (data) return data.status as 'open' | 'closed';
+  }
+  const status = localStorage.getItem('pageant_voting_status');
+  return status ? JSON.parse(status) : 'closed';
 }
 
 /**
- * Sets the global voting status centrally in LocalStorage.
+ * Sets global voting status.
  */
 export async function setGlobalVotingStatus(status: 'open' | 'closed'): Promise<void> {
-  saveVotingStatus(status);
+  localStorage.setItem('pageant_voting_status', JSON.stringify(status));
+  await pushLocalMutation('pageant_voting_status', status);
+  broadcastDataChange();
 }
 
 /**
- * Gets aggregated global vote counts strictly from LocalStorage.
+ * Gets aggregated global vote counts.
  */
 export async function getGlobalVotes(): Promise<VoteRecord[]> {
-  return getVotes();
+  if (isSupabaseConfigured) {
+    const { data } = await supabase.from('pageant_votes').select('*');
+    if (data) return data as VoteRecord[];
+  }
+  const votes = localStorage.getItem('pageant_votes');
+  return votes ? JSON.parse(votes) : [];
 }
 
 /**
- * Records a single vote centrally in LocalStorage.
+ * Records a vote and updates Supabase.
  */
 export async function recordGlobalVote(contestantId: string): Promise<void> {
-  recordVote(contestantId);
+  const votes = await getGlobalVotes();
+  const existing = votes.find(v => v.contestantId === contestantId);
+  const newCount = existing ? existing.votes + 1 : 1;
+
+  if (existing) {
+    existing.votes = newCount;
+  } else {
+    votes.push({ contestantId, votes: newCount });
+  }
+
+  localStorage.setItem('pageant_votes', JSON.stringify(votes));
+  
+  if (isSupabaseConfigured) {
+    await supabase.from('pageant_votes').upsert({ contestantId, votes: newCount });
+  }
+  broadcastDataChange();
 }
 
 /**
- * Resets all votes in LocalStorage.
+ * Resets all votes.
  */
 export async function resetGlobalVotes(): Promise<void> {
-  resetVotesData();
+  localStorage.setItem('pageant_votes', JSON.stringify([]));
+  if (isSupabaseConfigured) {
+    const votes = await getGlobalVotes();
+    for (const v of votes) {
+      await supabase.from('pageant_votes').upsert({ contestantId: v.contestantId, votes: 0 });
+    }
+  }
+  broadcastDataChange();
 }
