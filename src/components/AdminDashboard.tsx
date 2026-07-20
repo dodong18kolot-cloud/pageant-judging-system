@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, addAuditLog, initializeDB, getEventInfo, saveEventInfo } from '@/utils/db';
-import { getGlobalVotingStatus, setGlobalVotingStatus, getGlobalVotes, resetGlobalVotes, supabase } from '@/utils/sync';
+import { getGlobalVotingStatus, setGlobalVotingStatus, getGlobalVotes, resetGlobalVotes, isSupabaseConfigured, supabase } from '@/utils/sync';
 import { showSuccess, showError } from '@/utils/toast';
 import { RankingsTab } from './RankingsTab';
 import { ContestantsTab } from './ContestantsTab';
@@ -17,7 +17,7 @@ import { JudgesTab } from './JudgesTab';
 import { CriteriaTab } from './CriteriaTab';
 import { AuditTrailTab } from './AuditTrailTab';
 import { 
-  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, CheckSquare, QrCode, Play, Square, RotateCcw
+  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, CheckSquare, QrCode, Play, Square, RotateCcw, Database
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -63,8 +63,14 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
       })
       .subscribe();
 
+    // Polling fallback (every 3 seconds) to ensure cellphone votes are shown instantly on PC screen
+    const pollInterval = setInterval(() => {
+      syncVotingAndVotesData();
+    }, 3000);
+
     return () => {
       supabase.removeChannel(settingsChannel);
+      clearInterval(pollInterval);
     };
   }, []);
 
@@ -83,13 +89,14 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   };
 
   const syncVotingAndVotesData = async () => {
+    if (!isSupabaseConfigured) return;
     try {
       const status = await getGlobalVotingStatus();
       setVotingStatusState(status);
       const votes = await getGlobalVotes();
       setCurrentVotes(votes);
     } catch (e) {
-      console.warn("Failed to perform database sync:", e);
+      console.warn("Real-time database sync failed:", e);
     }
   };
 
@@ -103,30 +110,42 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
   const handleOpenVoting = async () => {
     setIsLoadingVotes(true);
-    await setGlobalVotingStatus('open');
-    setVotingStatusState('open');
-    addAuditLog(currentUser.id, currentUser.fullName, 'OPEN_VOTING', "Opened People's Choice Award Online Voting page centrally in Supabase.");
-    showSuccess("People's Choice Award voting is now OPEN centrally!");
+    try {
+      await setGlobalVotingStatus('open');
+      setVotingStatusState('open');
+      addAuditLog(currentUser.id, currentUser.fullName, 'OPEN_VOTING', "Opened People's Choice Award Online Voting page centrally in Supabase.");
+      showSuccess("People's Choice Award voting is now OPEN centrally!");
+    } catch (e) {
+      showError("Failed to update status on server. Please check database integration.");
+    }
     setIsLoadingVotes(false);
   };
 
   const handleCloseVoting = async () => {
     setIsLoadingVotes(true);
-    await setGlobalVotingStatus('closed');
-    setVotingStatusState('closed');
-    addAuditLog(currentUser.id, currentUser.fullName, 'CLOSE_VOTING', "Closed People's Choice Award Online Voting page centrally in Supabase.");
-    showSuccess("People's Choice Award voting is now CLOSED centrally!");
+    try {
+      await setGlobalVotingStatus('closed');
+      setVotingStatusState('closed');
+      addAuditLog(currentUser.id, currentUser.fullName, 'CLOSE_VOTING', "Closed People's Choice Award Online Voting page centrally in Supabase.");
+      showSuccess("People's Choice Award voting is now CLOSED centrally!");
+    } catch (e) {
+      showError("Failed to update status on server. Please check database integration.");
+    }
     setIsLoadingVotes(false);
   };
 
   const handleResetVotes = async () => {
     if (confirm("Are you absolutely sure you want to reset all People's Choice Award vote counts? This action will permanently wipe out employee vote records from Supabase.")) {
       setIsLoadingVotes(true);
-      await resetGlobalVotes();
-      localStorage.removeItem('pageant_device_voted'); // Reset lock on own device
-      addAuditLog(currentUser.id, currentUser.fullName, 'RESET_VOTES', "Wiped and reset all People's Choice Award votes from Supabase.");
-      showSuccess("All People's Choice Award votes successfully reset centrally!");
-      await syncVotingAndVotesData();
+      try {
+        await resetGlobalVotes();
+        localStorage.removeItem('pageant_device_voted'); // Reset lock on own device
+        addAuditLog(currentUser.id, currentUser.fullName, 'RESET_VOTES', "Wiped and reset all People's Choice Award votes from Supabase.");
+        showSuccess("All People's Choice Award votes successfully reset centrally!");
+        await syncVotingAndVotesData();
+      } catch (e) {
+        showError("Failed to wipe server records. Please try again.");
+      }
       setIsLoadingVotes(false);
     }
   };
@@ -424,7 +443,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-2">
             <Trophy className="h-6 w-6 text-amber-400" />
-            <h1 className="font-extrabold text-lg tracking-wider">CROWNCAST ADMINISTRATIVE DECK</h1>
+            <h1 className="font-extrabold text-lg tracking-wider font-mono">CROWNCAST ADMINISTRATIVE DECK</h1>
           </div>
           <div className="flex items-center gap-4">
             <div className="hidden md:block text-right">
@@ -440,6 +459,16 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
         
+        {/* Database Status Warning */}
+        {!isSupabaseConfigured && (
+          <Card className="bg-amber-50 border-amber-500/30 text-amber-800 p-4 rounded-xl text-center flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
+            <Database className="h-5 w-5 text-amber-500" />
+            <p className="text-xs font-bold">
+              Database connection missing. Click "Online Voting" tab and configure the Supabase integration to enable cellphone-PC live sync!
+            </p>
+          </Card>
+        )}
+
         {/* Real-time Summary Dashboard Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="bg-white border shadow-sm">
@@ -571,7 +600,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                   </CardHeader>
                   <CardContent className="pt-6 space-y-4">
                     <div className="flex justify-between items-center bg-slate-100 p-3.5 rounded-xl border">
-                      <span className="font-bold text-slate-600 text-sm">VOTING STATUS:</span>
+                      <span className="font-bold text-slate-600 text-sm font-mono">VOTING STATUS:</span>
                       {votingStatus === 'open' ? (
                         <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs px-2.5 py-1">
                           🟢 OPEN
@@ -590,7 +619,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                           disabled={isLoadingVotes}
                           className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold gap-1"
                         >
-                          <Play className="h-4 w-4" /> Open Voting Portal
+                          Open Voting Portal
                         </Button>
                       ) : (
                         <Button 
@@ -598,7 +627,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                           disabled={isLoadingVotes}
                           className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold gap-1"
                         >
-                          <Square className="h-4 w-4" /> Close Voting Portal
+                          Close Voting Portal
                         </Button>
                       )}
                       
@@ -608,7 +637,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                         disabled={isLoadingVotes}
                         className="w-full border-slate-300 font-bold gap-1 text-red-600 hover:bg-red-50 hover:text-red-700"
                       >
-                        <RotateCcw className="h-4 w-4" /> Reset Votes
+                        Reset Votes
                       </Button>
                     </div>
                   </CardContent>
@@ -697,10 +726,10 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                         {sortedVotesList.map((item, index) => (
                           <TableRow key={item.contestant.id}>
                             <TableCell className="text-center font-black text-slate-500">#{index + 1}</TableCell>
-                            <TableCell className="text-center font-extrabold text-indigo-600">#{item.contestant.number}</TableCell>
+                            <TableCell className="text-center font-extrabold text-indigo-600 font-mono">#{item.contestant.number}</TableCell>
                             <TableCell className="font-extrabold text-slate-800 dark:text-slate-100">{item.contestant.name}</TableCell>
                             <TableCell className="font-medium text-slate-500">{item.contestant.municipality}</TableCell>
-                            <TableCell className="text-right font-black text-lg text-indigo-600 pr-6">{item.votes} Votes</TableCell>
+                            <TableCell className="text-right font-black text-lg text-indigo-600 pr-6 font-mono">{item.votes} Votes</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>

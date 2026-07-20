@@ -6,7 +6,7 @@ import { VoteRecord, getVotingStatus, saveVotingStatus, getVotes, saveVotes } fr
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
+export const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
 
 // Mock safety proxy to completely prevent initialization/runtime crashes if credentials are not provided yet.
 const mockSupabase = {
@@ -35,11 +35,11 @@ export const supabase = isSupabaseConfigured
   : mockSupabase;
 
 /**
- * Gets the global voting status from Supabase with local storage fallback.
+ * Gets the global voting status from Supabase with absolute strict check.
  */
 export async function getGlobalVotingStatus(): Promise<'open' | 'closed'> {
   if (!isSupabaseConfigured) {
-    return getVotingStatus();
+    return 'closed';
   }
   try {
     const { data, error } = await supabase
@@ -54,17 +54,20 @@ export async function getGlobalVotingStatus(): Promise<'open' | 'closed'> {
       return data.value;
     }
   } catch (err) {
-    console.warn("Supabase settings read failed, falling back to local cache:", err);
+    console.error("Supabase settings read failed:", err);
+    throw err;
   }
-  return getVotingStatus();
+  return 'closed';
 }
 
 /**
  * Sets the global voting status centrally in Supabase.
  */
 export async function setGlobalVotingStatus(status: 'open' | 'closed'): Promise<void> {
+  if (!isSupabaseConfigured) {
+    throw new Error("Supabase is not configured yet. Please add the database integration first.");
+  }
   saveVotingStatus(status);
-  if (!isSupabaseConfigured) return;
   try {
     const { error } = await supabase
       .from('pageant_settings')
@@ -72,15 +75,16 @@ export async function setGlobalVotingStatus(status: 'open' | 'closed'): Promise<
     if (error) throw error;
   } catch (err) {
     console.error("Failed to write voting status to Supabase:", err);
+    throw err;
   }
 }
 
 /**
- * Gets aggregated global vote counts from Supabase pageant_votes records.
+ * Gets aggregated global vote counts strictly from Supabase pageant_votes records.
  */
 export async function getGlobalVotes(): Promise<VoteRecord[]> {
   if (!isSupabaseConfigured) {
-    return getVotes();
+    return [];
   }
   try {
     const { data, error } = await supabase
@@ -89,7 +93,7 @@ export async function getGlobalVotes(): Promise<VoteRecord[]> {
 
     if (error) throw error;
 
-    // Group & count votes in memory for absolute simplicity & performance
+    // Group & count votes strictly in memory from shared DB table records
     const counts: Record<string, number> = {};
     data?.forEach((row: any) => {
       counts[row.contestant_id] = (counts[row.contestant_id] || 0) + 1;
@@ -103,25 +107,17 @@ export async function getGlobalVotes(): Promise<VoteRecord[]> {
     saveVotes(voteRecords);
     return voteRecords;
   } catch (err) {
-    console.warn("Supabase votes fetch failed, falling back to local cache:", err);
+    console.error("Supabase votes fetch failed:", err);
+    throw err;
   }
-  return getVotes();
 }
 
 /**
- * Records a single vote centrally in Supabase.
+ * Records a single vote centrally in Supabase without LocalStorage fallbacks for storage.
  */
 export async function recordGlobalVote(contestantId: string): Promise<void> {
   if (!isSupabaseConfigured) {
-    const votes = getVotes();
-    const existing = votes.find(v => v.contestantId === contestantId);
-    if (existing) {
-      existing.votes += 1;
-    } else {
-      votes.push({ contestantId, votes: 1 });
-    }
-    saveVotes(votes);
-    return;
+    throw new Error("Online voting database is not configured. Please contact the Pageant Administrator to connect the database.");
   }
   try {
     const { error } = await supabase
@@ -139,8 +135,7 @@ export async function recordGlobalVote(contestantId: string): Promise<void> {
  */
 export async function resetGlobalVotes(): Promise<void> {
   if (!isSupabaseConfigured) {
-    saveVotes([]);
-    return;
+    throw new Error("Supabase is not configured.");
   }
   try {
     const { error } = await supabase
@@ -148,7 +143,9 @@ export async function resetGlobalVotes(): Promise<void> {
       .delete()
       .neq('contestant_id', 'FORCE_DELETE_ALL_RECORDS'); // Deletes all rows safely
     if (error) throw error;
+    saveVotes([]);
   } catch (err) {
     console.error("Failed to reset votes in Supabase:", err);
+    throw err;
   }
 }
