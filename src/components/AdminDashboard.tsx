@@ -47,8 +47,16 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     date: 'December 18, 2026'
   });
 
+  // Dynamic QR Code generation based on current browser origin
+  const [publicVoteUrl, setPublicVoteUrl] = useState('');
+  const [qrCodeImageUrl, setQrCodeImageUrl] = useState('');
+
   useEffect(() => {
     loadAllData();
+    // Dynamically calculate origin when client loads
+    const originUrl = `${window.location.origin}/vote`;
+    setPublicVoteUrl(originUrl);
+    setQrCodeImageUrl(`https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(originUrl)}`);
   }, []);
 
   const loadAllData = () => {
@@ -382,10 +390,6 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   const statTotalDepartments = Array.from(new Set(contestants.map(c => c.municipality.trim()))).filter(Boolean).length;
   const statTotalSubmissions = submissions.filter(s => s.isFinal).length;
 
-  // Formulate absolute path QR Code URL
-  const publicVoteUrl = `${window.location.origin}/vote`;
-  const qrCodeImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(publicVoteUrl)}`;
-
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
       {/* Navbar */}
@@ -588,13 +592,15 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                       <CardDescription className="text-xs">Have bank employees scan this QR Code to vote on their mobile phones!</CardDescription>
                     </CardHeader>
                     <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
-                      <div className="bg-white p-3 rounded-2xl shadow border border-slate-200">
-                        <img 
-                          src={qrCodeImageUrl} 
-                          alt="Online Voting QR Code" 
-                          className="w-48 h-48"
-                        />
-                      </div>
+                      {qrCodeImageUrl && (
+                        <div className="bg-white p-3 rounded-2xl shadow border border-slate-200">
+                          <img 
+                            src={qrCodeImageUrl} 
+                            alt="Online Voting QR Code" 
+                            className="w-48 h-48"
+                          />
+                        </div>
+                      )}
                       <div className="text-xs font-mono bg-slate-100 p-2 rounded text-slate-500 select-all font-semibold max-w-full truncate">
                         {publicVoteUrl}
                       </div>
