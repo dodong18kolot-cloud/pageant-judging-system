@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Contestant, getDBData, getEventInfo } from '@/utils/db';
-import { getGlobalVotingStatus, getGlobalVotes, recordGlobalVote } from '@/utils/sync';
+import { getGlobalVotingStatus, getGlobalVotes, recordGlobalVote, supabase } from '@/utils/sync';
 import { showSuccess, showError } from '@/utils/toast';
 import { Trophy, CheckCircle, Sparkles, AlertTriangle, Calendar, MapPin } from 'lucide-react';
 
@@ -28,12 +28,17 @@ export const VotePage = () => {
   useEffect(() => {
     loadVotingState();
 
-    // Set up polling interval to check voting status in real-time every 5 seconds
-    const interval = setInterval(() => {
-      syncVotingStatus();
-    }, 5000);
+    // Setup real-time postgres changes subscription on pageant_settings
+    const channel = supabase
+      .channel('public:pageant_settings_vote_page')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pageant_settings' }, () => {
+        syncVotingStatus();
+      })
+      .subscribe();
 
-    return () => clearInterval(interval);
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, []);
 
   const loadVotingState = async () => {
@@ -132,7 +137,7 @@ export const VotePage = () => {
           <div className="inline-flex items-center gap-1.5 text-yellow-400 uppercase tracking-widest text-xs font-black">
             <Sparkles className="h-4 w-4" /> Official People's Choice Award
           </div>
-          <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-100 via-yellow-300 to-yellow-100 uppercase">
+          <h1 className="text-3xl font-black text-transparent bg-clip-text bg-gradient-to-r from-yellow-100 via-yellow-300 to-yellow-100 uppercase font-serif tracking-tight">
             {eventInfo.title}
           </h1>
           <p className="text-sm text-slate-300 max-w-xl mx-auto">{eventInfo.theme}</p>
@@ -156,8 +161,8 @@ export const VotePage = () => {
               </div>
               <div className="space-y-2">
                 <h3 className="text-2xl font-black text-slate-100">Voting is now CLOSED</h3>
-                <p className="text-slate-400 text-sm max-w-md mx-auto">
-                  Thank you for participating! The People's Choice voting period has finished. Only the Admin can reset or reopen voting.
+                <p className="text-slate-400 text-sm max-w-md mx-auto leading-relaxed">
+                  Voting is now CLOSED.<br />Thank you for participating.
                 </p>
               </div>
             </Card>
@@ -197,7 +202,7 @@ export const VotePage = () => {
             <div className="space-y-2">
               <h3 className="text-2xl font-black text-slate-100">You have already voted</h3>
               <p className="text-slate-400 text-sm max-w-md mx-auto">
-                Thank you for participating! Your vote has been successfully recorded in the audit trail. Double-voting is locked per device.
+                Thank you for participating! Your vote has been successfully recorded in the central database.
               </p>
             </div>
           </Card>
@@ -213,7 +218,7 @@ export const VotePage = () => {
               {contestants.map((c) => (
                 <Card 
                   key={c.id} 
-                  className="bg-slate-950 border-slate-800 text-white overflow-hidden shadow-lg border-2 border-transparent hover:border-indigo-500/20 flex flex-col justify-between"
+                  className="bg-slate-950 border-slate-800 text-white overflow-hidden shadow-lg border-2 border-transparent hover:border-indigo-500/20 flex flex-col justify-between rounded-xl"
                 >
                   <div>
                     <div className="relative h-64 bg-slate-900 overflow-hidden">
@@ -231,13 +236,13 @@ export const VotePage = () => {
                         {c.municipality}
                       </span>
                       <h3 className="text-xl font-black mt-1">{c.name}</h3>
-                      <p className="text-xs text-slate-400">Age: {c.age} years old</p>
+                      <p className="text-xs text-slate-400 font-medium">Age: {c.age} years old</p>
                     </CardContent>
                   </div>
                   <div className="p-4 pt-0">
                     <Button 
                       onClick={() => handleVoteClick(c)}
-                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs h-11 tracking-widest"
+                      className="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black uppercase text-xs h-11 tracking-widest rounded-lg"
                     >
                       Vote for Candidate #{c.number}
                     </Button>
@@ -258,7 +263,7 @@ export const VotePage = () => {
                 <Sparkles className="h-5 w-5" /> Confirm Vote
               </DialogTitle>
               <DialogDescription className="text-slate-400 pt-2 text-sm leading-relaxed">
-                Are you sure you want to vote for <strong className="text-white">Candidate No. {selectedContestant.number} - {selectedContestant.name}</strong> of <strong className="text-white">{selectedContestant.municipality}</strong>?
+                Are you sure you want to vote for <strong className="text-white font-bold">Candidate No. {selectedContestant.number} - {selectedContestant.name}</strong> of <strong className="text-white font-bold">{selectedContestant.municipality}</strong>?
                 <span className="block mt-2 text-xs text-yellow-400 font-semibold">⚠️ Once confirmed, your choice is final and cannot be modified.</span>
               </DialogDescription>
             </DialogHeader>

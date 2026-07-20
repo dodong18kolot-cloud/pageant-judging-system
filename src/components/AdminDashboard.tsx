@@ -9,7 +9,7 @@ import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, addAuditLog, initializeDB, getEventInfo, saveEventInfo } from '@/utils/db';
-import { getGlobalVotingStatus, setGlobalVotingStatus, getGlobalVotes, resetGlobalVotes } from '@/utils/sync';
+import { getGlobalVotingStatus, setGlobalVotingStatus, getGlobalVotes, resetGlobalVotes, supabase } from '@/utils/sync';
 import { showSuccess, showError } from '@/utils/toast';
 import { RankingsTab } from './RankingsTab';
 import { ContestantsTab } from './ContestantsTab';
@@ -52,12 +52,20 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   useEffect(() => {
     loadAllData();
 
-    // Polling interval to keep voting status and votes completely synced in real-time
-    const interval = setInterval(() => {
-      syncVotingAndVotesData();
-    }, 4000);
+    // Setup Postgres real-time listener streams
+    const settingsChannel = supabase
+      .channel('public:pageant_settings_admin')
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pageant_settings' }, () => {
+        syncVotingAndVotesData();
+      })
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'pageant_votes' }, () => {
+        syncVotingAndVotesData();
+      })
+      .subscribe();
 
-    return () => clearInterval(interval);
+    return () => {
+      supabase.removeChannel(settingsChannel);
+    };
   }, []);
 
   const loadAllData = async () => {
@@ -81,7 +89,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
       const votes = await getGlobalVotes();
       setCurrentVotes(votes);
     } catch (e) {
-      console.warn("Failed to perform background sync:", e);
+      console.warn("Failed to perform database sync:", e);
     }
   };
 
@@ -97,8 +105,8 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     setIsLoadingVotes(true);
     await setGlobalVotingStatus('open');
     setVotingStatusState('open');
-    addAuditLog(currentUser.id, currentUser.fullName, 'OPEN_VOTING', "Opened People's Choice Award Online Voting page.");
-    showSuccess("People's Choice Award voting is now OPEN!");
+    addAuditLog(currentUser.id, currentUser.fullName, 'OPEN_VOTING', "Opened People's Choice Award Online Voting page centrally in Supabase.");
+    showSuccess("People's Choice Award voting is now OPEN centrally!");
     setIsLoadingVotes(false);
   };
 
@@ -106,18 +114,18 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     setIsLoadingVotes(true);
     await setGlobalVotingStatus('closed');
     setVotingStatusState('closed');
-    addAuditLog(currentUser.id, currentUser.fullName, 'CLOSE_VOTING', "Closed People's Choice Award Online Voting page.");
-    showSuccess("People's Choice Award voting is now CLOSED!");
+    addAuditLog(currentUser.id, currentUser.fullName, 'CLOSE_VOTING', "Closed People's Choice Award Online Voting page centrally in Supabase.");
+    showSuccess("People's Choice Award voting is now CLOSED centrally!");
     setIsLoadingVotes(false);
   };
 
   const handleResetVotes = async () => {
-    if (confirm("Are you absolutely sure you want to reset all People's Choice Award vote counts? This action will permanently wipe out employee vote records from the central database.")) {
+    if (confirm("Are you absolutely sure you want to reset all People's Choice Award vote counts? This action will permanently wipe out employee vote records from Supabase.")) {
       setIsLoadingVotes(true);
       await resetGlobalVotes();
       localStorage.removeItem('pageant_device_voted'); // Reset lock on own device
-      addAuditLog(currentUser.id, currentUser.fullName, 'RESET_VOTES', "Wiped and reset all People's Choice Award votes.");
-      showSuccess("All People's Choice Award votes successfully reset!");
+      addAuditLog(currentUser.id, currentUser.fullName, 'RESET_VOTES', "Wiped and reset all People's Choice Award votes from Supabase.");
+      showSuccess("All People's Choice Award votes successfully reset centrally!");
       await syncVotingAndVotesData();
       setIsLoadingVotes(false);
     }

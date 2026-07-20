@@ -1,110 +1,131 @@
 "use client";
 
+import { createClient } from '@supabase/supabase-js';
 import { VoteRecord, getVotingStatus, saveVotingStatus, getVotes, saveVotes } from './db';
 
-// Using a unique and secure KVDB bucket prefix to prevent namespace collisions
-const BUCKET_URL = 'https://kvdb.io/A8f9mG1tPyJ3qK5zX2b4v7/';
-const STATUS_KEY = 'voting_status';
-const VOTES_KEY = 'votes';
+const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
+
+// Create a single Supabase instance
+export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+
+const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
 
 /**
- * Gets the global voting status from the central store.
- * Falls back to localStorage if network is offline or rate-limited.
+ * Gets the global voting status from Supabase with local storage fallback.
  */
 export async function getGlobalVotingStatus(): Promise<'open' | 'closed'> {
+  if (!isSupabaseConfigured) {
+    return getVotingStatus();
+  }
   try {
-    const response = await fetch(`${BUCKET_URL}${STATUS_KEY}`, {
-      method: 'GET',
-      headers: { 'Accept': 'text/plain' },
-      cache: 'no-store'
-    });
-    if (response.ok) {
-      const status = (await response.text()).trim() as 'open' | 'closed';
-      if (status === 'open' || status === 'closed') {
-        saveVotingStatus(status); // update local cache
-        return status;
-      }
+    const { data, error } = await supabase
+      .from('pageant_settings')
+      .select('value')
+      .eq('key', 'voting_status')
+      .maybeSingle();
+
+    if (error) throw error;
+    if (data && (data.value === 'open' || data.value === 'closed')) {
+      saveVotingStatus(data.value);
+      return data.value;
     }
-  } catch (error) {
-    console.warn("Central database unreachable, falling back to local storage:", error);
+  } catch (err) {
+    console.warn("Supabase settings read failed, falling back to local cache:", err);
   }
   return getVotingStatus();
 }
 
 /**
- * Sets the global voting status in the central store.
+ * Sets the global voting status centrally in Supabase.
  */
 export async function setGlobalVotingStatus(status: 'open' | 'closed'): Promise<void> {
-  saveVotingStatus(status); // local update
+  saveVotingStatus(status);
+  if (!isSupabaseConfigured) return;
   try {
-    await fetch(`${BUCKET_URL}${STATUS_KEY}`, {
-      method: 'POST',
-      body: status,
-      headers: { 'Content-Type': 'text/plain' }
-    });
-  } catch (error) {
-    console.error("Failed to write voting status to central database:", error);
+    const { error } = await supabase
+      .from('pageant_settings')
+      .upsert({ key: 'voting_status', value: status }, { onConflict: 'key' });
+    if (error) throw error;
+  } catch (err) {
+    console.error("Failed to write voting status to Supabase:", err);
   }
 }
 
 /**
- * Gets the global vote counts from the central store.
+ * Gets aggregated global vote counts from Supabase pageant_votes records.
  */
 export async function getGlobalVotes(): Promise<VoteRecord[]> {
+  if (!isSupabaseConfigured) {
+    return getVotes();
+  }
   try {
-    const response = await fetch(`${BUCKET_URL}${VOTES_KEY}`, {
-      method: 'GET',
-      headers: { 'Accept': 'application/json' },
-      cache: 'no-store'
+    const { data, error } = await supabase
+      .from('pageant_votes')
+      .select('contestant_id');
+
+    if (error) throw error;
+
+    // Group & count votes in memory for absolute simplicity & performance
+    const counts: Record<string, number> = {};
+    data?.forEach((row: any) => {
+      counts[row.contestant_id] = (counts[row.contestant_id] || 0) + 1;
     });
-    if (response.ok) {
-      const text = await response.text();
-      if (text.trim()) {
-        const votes = JSON.parse(text) as VoteRecord[];
-        saveVotes(votes); // update local cache
-        return votes;
-      }
-    }
-  } catch (error) {
-    console.warn("Central database unreachable for votes, falling back to local storage:", error);
+
+    const voteRecords: VoteRecord[] = Object.entries(counts).map(([contestantId, votes]) => ({
+      contestantId,
+      votes
+    }));
+
+    saveVotes(voteRecords);
+    return voteRecords;
+  } catch (err) {
+    console.warn("Supabase votes fetch failed, falling back to local cache:", err);
   }
   return getVotes();
 }
 
 /**
- * Saves vote records list centrally.
- */
-async function saveGlobalVotes(votes: VoteRecord[]): Promise<void> {
-  saveVotes(votes); // local cache
-  try {
-    await fetch(`${BUCKET_URL}${VOTES_KEY}`, {
-      method: 'POST',
-      body: JSON.stringify(votes),
-      headers: { 'Content-Type': 'application/json' }
-    });
-  } catch (error) {
-    console.error("Failed to write votes to central database:", error);
-  }
-}
-
-/**
- * Records a single vote for a contestant in the central store.
+ * Records a single vote centrally in Supabase.
  */
 export async function recordGlobalVote(contestantId: string): Promise<void> {
-  // Fetch current votes first
-  const votes = await getGlobalVotes();
-  const existing = votes.find(v => v.contestantId === contestantId);
-  if (existing) {
-    existing.votes += 1;
-  } else {
-    votes.push({ contestantId, votes: 1 });
+  if (!isSupabaseConfigured) {
+    const votes = getVotes();
+    const existing = votes.find(v => v.contestantId === contestantId);
+    if (existing) {
+      existing.votes += 1;
+    } else {
+      votes.push({ contestantId, votes: 1 });
+    }
+    saveVotes(votes);
+    return;
   }
-  await saveGlobalVotes(votes);
+  try {
+    const { error } = await supabase
+      .from('pageant_votes')
+      .insert({ contestant_id: contestantId });
+    if (error) throw error;
+  } catch (err) {
+    console.error("Failed to insert vote in Supabase:", err);
+    throw err;
+  }
 }
 
 /**
- * Resets all votes in the central store.
+ * Resets all votes in Supabase.
  */
 export async function resetGlobalVotes(): Promise<void> {
-  await saveGlobalVotes([]);
+  if (!isSupabaseConfigured) {
+    saveVotes([]);
+    return;
+  }
+  try {
+    const { error } = await supabase
+      .from('pageant_votes')
+      .delete()
+      .neq('contestant_id', 'FORCE_DELETE_ALL_RECORDS'); // Deletes all rows safely
+    if (error) throw error;
+  } catch (err) {
+    console.error("Failed to reset votes in Supabase:", err);
+  }
 }
