@@ -17,7 +17,7 @@ import { JudgesTab } from './JudgesTab';
 import { CriteriaTab } from './CriteriaTab';
 import { AuditTrailTab } from './AuditTrailTab';
 import { 
-  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, CheckSquare, QrCode, Play, Square, RotateCcw, Database
+  Trophy, Users, Sliders, BarChart3, ShieldAlert, History, Lock, RefreshCw, Landmark, CheckSquare, QrCode
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -52,7 +52,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   useEffect(() => {
     loadAllData();
 
-    // Setup Postgres real-time listener streams
+    // Setup Postgres changes listener
     const settingsChannel = supabase
       .channel('public:pageant_settings_admin')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pageant_settings' }, () => {
@@ -63,7 +63,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
       })
       .subscribe();
 
-    // Polling fallback (every 3 seconds) to ensure cellphone votes are shown instantly on PC screen
+    // Polling fallback (every 3 seconds) to ensure synchronization is perfectly seamless
     const pollInterval = setInterval(() => {
       syncVotingAndVotesData();
     }, 3000);
@@ -89,7 +89,6 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   };
 
   const syncVotingAndVotesData = async () => {
-    if (!isSupabaseConfigured) return;
     try {
       const status = await getGlobalVotingStatus();
       setVotingStatusState(status);
@@ -113,10 +112,10 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     try {
       await setGlobalVotingStatus('open');
       setVotingStatusState('open');
-      addAuditLog(currentUser.id, currentUser.fullName, 'OPEN_VOTING', "Opened People's Choice Award Online Voting page centrally in Supabase.");
-      showSuccess("People's Choice Award voting is now OPEN centrally!");
+      addAuditLog(currentUser.id, currentUser.fullName, 'OPEN_VOTING', "Opened People's Choice Award Online Voting page.");
+      showSuccess("People's Choice Award voting is now OPEN!");
     } catch (e) {
-      showError("Failed to update status on server. Please check database integration.");
+      showError("Failed to update status. Please try again.");
     }
     setIsLoadingVotes(false);
   };
@@ -126,25 +125,25 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
     try {
       await setGlobalVotingStatus('closed');
       setVotingStatusState('closed');
-      addAuditLog(currentUser.id, currentUser.fullName, 'CLOSE_VOTING', "Closed People's Choice Award Online Voting page centrally in Supabase.");
-      showSuccess("People's Choice Award voting is now CLOSED centrally!");
+      addAuditLog(currentUser.id, currentUser.fullName, 'CLOSE_VOTING', "Closed People's Choice Award Online Voting page.");
+      showSuccess("People's Choice Award voting is now CLOSED!");
     } catch (e) {
-      showError("Failed to update status on server. Please check database integration.");
+      showError("Failed to update status. Please try again.");
     }
     setIsLoadingVotes(false);
   };
 
   const handleResetVotes = async () => {
-    if (confirm("Are you absolutely sure you want to reset all People's Choice Award vote counts? This action will permanently wipe out employee vote records from Supabase.")) {
+    if (confirm("Are you absolutely sure you want to reset all People's Choice Award vote counts? This action will permanently wipe out employee vote records.")) {
       setIsLoadingVotes(true);
       try {
         await resetGlobalVotes();
         localStorage.removeItem('pageant_device_voted'); // Reset lock on own device
-        addAuditLog(currentUser.id, currentUser.fullName, 'RESET_VOTES', "Wiped and reset all People's Choice Award votes from Supabase.");
-        showSuccess("All People's Choice Award votes successfully reset centrally!");
+        addAuditLog(currentUser.id, currentUser.fullName, 'RESET_VOTES', "Wiped and reset all People's Choice Award votes.");
+        showSuccess("All People's Choice Award votes successfully reset!");
         await syncVotingAndVotesData();
       } catch (e) {
-        showError("Failed to wipe server records. Please try again.");
+        showError("Failed to wipe records. Please try again.");
       }
       setIsLoadingVotes(false);
     }
@@ -432,8 +431,8 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   const statTotalDepartments = Array.from(new Set(contestants.map(c => c.municipality.trim()))).filter(Boolean).length;
   const statTotalSubmissions = submissions.filter(s => s.isFinal).length;
 
-  // Set the QR Code and copy URL to point explicitly to the production address
-  const publicVoteUrl = 'https://pageant-judging-system.vercel.app/vote';
+  // Set the QR Code and copy URL
+  const publicVoteUrl = window.location.origin + '/vote';
   const qrCodeImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=${encodeURIComponent(publicVoteUrl)}`;
 
   return (
@@ -459,16 +458,6 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
         
-        {/* Database Status Warning */}
-        {!isSupabaseConfigured && (
-          <Card className="bg-amber-50 border-amber-500/30 text-amber-800 p-4 rounded-xl text-center flex flex-col items-center gap-2 sm:flex-row sm:justify-center">
-            <Database className="h-5 w-5 text-amber-500" />
-            <p className="text-xs font-bold">
-              Database connection missing. Click "Online Voting" tab and configure the Supabase integration to enable cellphone-PC live sync!
-            </p>
-          </Card>
-        )}
-
         {/* Real-time Summary Dashboard Cards */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="bg-white border shadow-sm">
@@ -583,7 +572,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
             />
           </TabsContent>
 
-          {/* Tab 3.5: Online Voting tab (NEW MODULE) */}
+          {/* Tab 3.5: Online Voting tab */}
           <TabsContent value="voting" className="space-y-6">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
               

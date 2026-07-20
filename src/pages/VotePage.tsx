@@ -7,7 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Contestant, getDBData, getEventInfo } from '@/utils/db';
 import { getGlobalVotingStatus, getGlobalVotes, recordGlobalVote, isSupabaseConfigured, supabase } from '@/utils/sync';
 import { showSuccess, showError } from '@/utils/toast';
-import { Trophy, CheckCircle, Sparkles, AlertTriangle, Calendar, MapPin, Database } from 'lucide-react';
+import { Trophy, CheckCircle, Sparkles, AlertTriangle, Calendar, MapPin } from 'lucide-react';
 
 export const VotePage = () => {
   const [contestants, setContestants] = useState<Contestant[]>([]);
@@ -28,7 +28,7 @@ export const VotePage = () => {
   useEffect(() => {
     loadVotingState();
 
-    // Setup real-time postgres changes subscription on pageant_settings
+    // Setup real-time changes subscription
     const channel = supabase
       .channel('public:pageant_settings_vote_page')
       .on('postgres_changes', { event: '*', schema: 'public', table: 'pageant_settings' }, () => {
@@ -36,7 +36,7 @@ export const VotePage = () => {
       })
       .subscribe();
 
-    // Polling interval (every 3 seconds) to ensure cellphone stays perfectly synced even without replication active
+    // Polling interval (every 3 seconds) to ensure synchronization is perfectly seamless
     const pollInterval = setInterval(() => {
       syncVotingStatus();
     }, 3000);
@@ -77,10 +77,6 @@ export const VotePage = () => {
   };
 
   const syncVotingStateWithVotes = async (activeContestants: Contestant[]) => {
-    if (!isSupabaseConfigured) {
-      setVotingOpen(false);
-      return;
-    }
     try {
       const status = await getGlobalVotingStatus();
       setVotingOpen(status === 'open');
@@ -113,10 +109,6 @@ export const VotePage = () => {
   };
 
   const handleVoteClick = (c: Contestant) => {
-    if (!isSupabaseConfigured) {
-      showError("Central database is not configured. Cannot process votes.");
-      return;
-    }
     if (hasVoted) {
       showError("You have already voted. Thank you for participating.");
       return;
@@ -128,7 +120,7 @@ export const VotePage = () => {
   const handleConfirmVote = async () => {
     if (!selectedContestant) return;
     
-    // Verify voting status is still open globally before proceeding
+    // Verify voting status is still open before proceeding
     try {
       const currentStatus = await getGlobalVotingStatus();
       if (currentStatus !== 'open') {
@@ -138,7 +130,7 @@ export const VotePage = () => {
         return;
       }
 
-      // Save vote directly to the shared Supabase database
+      // Save vote directly to local storage
       await recordGlobalVote(selectedContestant.id);
 
       // Lock device locally (only to enforce the one-device restriction)
@@ -149,7 +141,7 @@ export const VotePage = () => {
       setShowConfirm(false);
       setVoteSubmitted(true);
     } catch (e) {
-      showError("Submission failed. Your vote was NOT saved. Please check your internet connection and try again.");
+      showError("Submission failed. Your vote was NOT saved. Please check your connection and try again.");
     }
   };
 
@@ -165,16 +157,6 @@ export const VotePage = () => {
 
       <div className="max-w-4xl mx-auto px-4 py-8 space-y-8">
         
-        {/* Database Status Warning */}
-        {!isSupabaseConfigured && (
-          <Card className="bg-amber-950/40 border-amber-500/30 text-amber-300 p-4 rounded-xl text-center flex flex-col items-center gap-2">
-            <Database className="h-6 w-6 text-amber-400" />
-            <p className="text-xs font-semibold">
-              Central Database Not Configured. Please configure the Supabase integration inside the administrator panel first.
-            </p>
-          </Card>
-        )}
-
         {/* Event Header */}
         <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 p-6 rounded-2xl border border-indigo-500/25 shadow-2xl text-center space-y-3">
           <div className="inline-flex items-center gap-1.5 text-yellow-400 uppercase tracking-widest text-xs font-black">
