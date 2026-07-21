@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
-import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, addAuditLog, initializeDB, getEventInfo, saveEventInfo } from '@/utils/db';
+import { User, Contestant, Criteria, Score, Comment, Submission, AuditLog, EventInfo, getDBData, saveDBData, deleteDBItem, addAuditLog, initializeDB, getEventInfo, saveEventInfo } from '@/utils/db';
 import { getGlobalVotingStatus, setGlobalVotingStatus, getGlobalVotes, resetGlobalVotes, isSupabaseConfigured, supabase } from '@/utils/sync';
 import { showSuccess, showError } from '@/utils/toast';
 import { RankingsTab } from './RankingsTab';
@@ -213,12 +213,14 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   };
 
   const handleDeleteContestant = (id: string) => {
-    const list = getDBData<Contestant>('pageant_contestants');
-    const filtered = list.filter(c => c.id !== id);
-    saveDBData('pageant_contestants', filtered);
-    addAuditLog(currentUser.id, currentUser.fullName, 'DELETE_CONTESTANT', `Removed contestant record for candidate with id: ${id}`);
-    loadAllData();
-    showSuccess('Contestant deleted from registry.');
+    try {
+      deleteDBItem('pageant_contestants', 'id', id);
+      addAuditLog(currentUser.id, currentUser.fullName, 'DELETE_CONTESTANT', `Removed contestant record for candidate with id: ${id}`);
+      loadAllData();
+      showSuccess('Contestant deleted from registry.');
+    } catch (e) {
+      showError('Failed to delete contestant from the central server.');
+    }
   };
 
   const handleAddJudge = (info: { username: string; fullName: string; password?: string }) => {
@@ -280,15 +282,17 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   };
 
   const handleDeleteJudge = (id: string) => {
-    const allUsers = getDBData<User>('pageant_users');
-    const matched = allUsers.find(u => u.id === id);
+    const matched = judges.find(u => u.id === id);
     if (!matched) return;
 
-    const filtered = allUsers.filter(u => u.id !== id);
-    saveDBData('pageant_users', filtered);
-    addAuditLog(currentUser.id, currentUser.fullName, 'DELETE_JUDGE', `Removed judge account for: ${matched.fullName}`);
-    loadAllData();
-    showSuccess(`Judge ${matched.fullName} deleted from panel.`);
+    try {
+      deleteDBItem('pageant_users', 'id', id);
+      addAuditLog(currentUser.id, currentUser.fullName, 'DELETE_JUDGE', `Removed judge account for: ${matched.fullName}`);
+      loadAllData();
+      showSuccess(`Judge ${matched.fullName} deleted from panel.`);
+    } catch (e) {
+      showError('Failed to remove judge from the central server.');
+    }
   };
 
   const handleCriteriaWeightChange = (id: string, value: string) => {
@@ -338,19 +342,25 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
   };
 
   const handleDeleteCriteria = (id: string) => {
-    const list = getDBData<Criteria>('pageant_criteria');
-    const matched = list.find(cr => cr.id === id);
+    const matched = criteria.find(cr => cr.id === id);
     if (!matched) return;
 
-    const remaining = list.filter(cr => cr.id !== id);
-    if (matched.isPrimary && remaining.length > 0) {
-      remaining[0].isPrimary = true;
-    }
+    try {
+      // Handle setting primary tiebreaker to something else before deletion
+      const list = getDBData<Criteria>('pageant_criteria');
+      const remaining = list.filter(cr => cr.id !== id);
+      if (matched.isPrimary && remaining.length > 0) {
+        remaining[0].isPrimary = true;
+        saveDBData('pageant_criteria', remaining);
+      }
 
-    saveDBData('pageant_criteria', remaining);
-    addAuditLog(currentUser.id, currentUser.fullName, 'DELETE_CRITERIA', `Removed criteria "${matched.name}"`);
-    showSuccess(`Successfully removed "${matched.name}" criteria.`);
-    loadAllData();
+      deleteDBItem('pageant_criteria', 'id', id);
+      addAuditLog(currentUser.id, currentUser.fullName, 'DELETE_CRITERIA', `Removed criteria "${matched.name}"`);
+      showSuccess(`Successfully removed "${matched.name}" criteria.`);
+      loadAllData();
+    } catch (e) {
+      showError('Failed to remove criteria from the central server.');
+    }
   };
 
   const handleSaveCriteriaWeights = () => {
