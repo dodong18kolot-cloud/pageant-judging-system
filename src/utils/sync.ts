@@ -7,14 +7,15 @@ import { VoteRecord, getDBData, saveDBData } from './db';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
+// If both are present, we consider Supabase fully configured
 export const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
 
 // Verbose connection diagnostics on client boot
 console.log("[CrownCast Sync] Checking environment variables...");
-console.log("- VITE_SUPABASE_URL configured:", !!supabaseUrl);
+console.log("- VITE_SUPABASE_URL configured:", !!supabaseUrl, "Value start:", supabaseUrl ? supabaseUrl.substring(0, 15) + "..." : "empty");
 console.log("- VITE_SUPABASE_ANON_KEY configured:", !!supabaseAnonKey);
 
-// Provide mock placeholder credentials during local development if credentials are not yet set
+// Fallback to placeholder if environment variables are missing
 const actualUrl = isSupabaseConfigured ? supabaseUrl : 'https://placeholder-endpoint-for-crowncast.supabase.co';
 const actualKey = isSupabaseConfigured ? supabaseAnonKey : 'placeholder-anon-key';
 
