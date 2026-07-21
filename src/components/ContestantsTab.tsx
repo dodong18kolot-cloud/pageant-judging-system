@@ -4,13 +4,6 @@ import React, { useState, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';<dyad-write path="src/components/ContestantsTab.tsx" description="Add Supabase Storage file picker, image previews, 5MB validation constraints, and file uploading loaders.">
-"use client";
-
-import React, { useState, useRef } from 'react';
-import { Card, CardContent } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
@@ -55,11 +48,9 @@ export const ContestantsTab = ({
   const [editPhotoPreview, setEditPhotoPreview] = useState<string>('');
   const editFileInputRef = useRef<HTMLInputElement>(null);
 
-  // General upload handler to Supabase storage bucket "contestant-photos"
   const handleUploadToSupabase = async (file: File): Promise<string> => {
     if (!isSupabaseConfigured) {
       console.warn("[Storage] Supabase is not configured. Falling back to default URL placeholder.");
-      // Just return a standard fallback placeholder
       return URL.createObjectURL(file);
     }
 
@@ -121,7 +112,6 @@ export const ContestantsTab = ({
         photo: photoUrl
       });
 
-      // Reset Form State
       setNewContestant({ number: 0, name: '', age: 18, municipality: '', photo: '' });
       setNewPhotoFile(null);
       setNewPhotoPreview('');
@@ -166,7 +156,6 @@ export const ContestantsTab = ({
         photo: photoUrl
       });
 
-      // Reset
       setEditPhotoFile(null);
       setEditPhotoPreview('');
       if (editFileInputRef.current) editFileInputRef.current.value = '';
@@ -262,7 +251,6 @@ export const ContestantsTab = ({
                 />
               </div>
               
-              {/* Profile Image Upload Input */}
               <div className="space-y-2 pt-2 border-t border-dashed">
                 <Label className="font-bold flex items-center gap-1.5">
                   <Upload className="h-4 w-4 text-indigo-600" /> Contestant Photo Upload
@@ -321,7 +309,6 @@ export const ContestantsTab = ({
         </Dialog>
       </div>
 
-      {/* Search Input */}
       <div className="relative">
         <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
         <Input
@@ -395,7 +382,6 @@ export const ContestantsTab = ({
         </CardContent>
       </Card>
 
-      {/* Edit Candidate Dialog Modal */}
       <Dialog open={isEditOpen} onOpenChange={(open) => {
         if (!isUploading) {
           setIsEditOpen(open);
@@ -453,7 +439,6 @@ export const ContestantsTab = ({
                 />
               </div>
 
-              {/* Edit Image Upload Input */}
               <div className="space-y-2 pt-2 border-t border-dashed">
                 <Label className="font-bold flex items-center gap-1.5">
                   <Upload className="h-4 w-4 text-indigo-600" /> Update Contestant Photo
