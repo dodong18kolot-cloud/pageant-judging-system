@@ -1,37 +1,43 @@
 "use client";
 
 import { createClient } from '@supabase/supabase-js';
-import { VoteRecord, getDBData, saveDBData } from './db';
+import { VoteRecord, getDBData, Contestant } from './db';
 
-// Access Supabase credentials directly from Vite environment variables
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// If both are present, we consider Supabase fully configured
 export const isSupabaseConfigured = !!supabaseUrl && !!supabaseAnonKey;
 
-// Verbose connection diagnostics on client boot
 console.log("[CrownCast Sync] Checking environment variables...");
 console.log("- VITE_SUPABASE_URL configured:", !!supabaseUrl, "Value start:", supabaseUrl ? supabaseUrl.substring(0, 15) + "..." : "empty");
 console.log("- VITE_SUPABASE_ANON_KEY configured:", !!supabaseAnonKey);
 
-// Fallback to placeholder if environment variables are missing
 const actualUrl = isSupabaseConfigured ? supabaseUrl : 'https://placeholder-endpoint-for-crowncast.supabase.co';
 const actualKey = isSupabaseConfigured ? supabaseAnonKey : 'placeholder-anon-key';
 
-// Create and export the client instance safely
 export const supabase = createClient(actualUrl, actualKey);
 
-/**
- * Custom event dispatcher to force React re-renders when data syncs from Supabase
- */
 export function broadcastDataChange() {
   window.dispatchEvent(new CustomEvent('crowncast-db-sync'));
 }
 
 /**
- * Initialize background listeners that fetch initial database states and bind real-time event subscriptions.
+ * Direct real-time fetch helper for contestants to bypass local cache mismatch
  */
+export async function getGlobalContestants(): Promise<Contestant[]> {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('pageant_contestants').select('*');
+    if (error) {
+      console.error("[CrownCast Sync] getGlobalContestants query failed:", error.message);
+    }
+    if (data) {
+      localStorage.setItem('pageant_contestants', JSON.stringify(data));
+      return data as Contestant[];
+    }
+  }
+  return getDBData<Contestant>('pageant_contestants');
+}
+
 export async function startRealtimeSync() {
   if (!isSupabaseConfigured) {
     console.warn("[CrownCast Sync] startRealtimeSync bypassed: Supabase credentials missing from runtime client environment.");
@@ -51,7 +57,6 @@ export async function startRealtimeSync() {
     { name: 'pageant_votes', localKey: 'pageant_votes' }
   ];
 
-  // Helper to fetch and cache a table
   const fetchAndCacheTable = async (table: string, localKey: string) => {
     try {
       const { data, error } = await supabase.from(table).select('*');
@@ -75,11 +80,9 @@ export async function startRealtimeSync() {
     }
   };
 
-  // Perform initial load for all tables concurrently
   await Promise.all(tablesToSync.map(t => fetchAndCacheTable(t.name, t.localKey)));
   broadcastDataChange();
 
-  // Setup generic realtime listener channel for instantaneous cross-device push updates
   const channel = supabase
     .channel('db-all-changes')
     .on('postgres_changes', { event: '*', schema: 'public' }, async (payload) => {
@@ -98,13 +101,9 @@ export async function startRealtimeSync() {
   };
 }
 
-/**
- * Synchronizes local mutation outputs to Supabase directly.
- */
 export async function pushLocalMutation(table: string, data: any) {
   if (!isSupabaseConfigured) return;
   try {
-    // Determine mapping formats for structural settings
     if (table === 'pageant_voting_status') {
       const statusValue = typeof data === 'string' ? data : 'closed';
       const { error } = await supabase.from('pageant_voting_status').upsert({ id: 'global', status: statusValue });
@@ -114,7 +113,6 @@ export async function pushLocalMutation(table: string, data: any) {
       const { error } = await supabase.from('pageant_event_info').upsert({ id: 'global', ...data });
       if (error) throw error;
     } else {
-      // Direct array mapping upserts
       const items = Array.isArray(data) ? data : [data];
       if (items.length > 0) {
         const { error } = await supabase.from(table).upsert(items);
@@ -123,13 +121,10 @@ export async function pushLocalMutation(table: string, data: any) {
     }
   } catch (err) {
     console.error(`[CrownCast Sync] Mutation write-through failed for table ${table}:`, err);
-    throw err; // Bubble the database exception up to the UI toast layers
+    throw err;
   }
 }
 
-/**
- * Sync helper deletes.
- */
 export async function pushLocalDelete(table: string, idField: string, idValue: string) {
   if (!isSupabaseConfigured) return;
   try {
@@ -137,13 +132,10 @@ export async function pushLocalDelete(table: string, idField: string, idValue: s
     if (error) throw error;
   } catch (err) {
     console.error(`[CrownCast Sync] Deletion write-through failed for table ${table}:`, err);
-    throw err; // Propagate delete exceptions
+    throw err;
   }
 }
 
-/**
- * Gets global voting status.
- */
 export async function getGlobalVotingStatus(): Promise<'open' | 'closed'> {
   if (isSupabaseConfigured) {
     const { data, error } = await supabase.from('pageant_voting_status').select('*').eq('id', 'global').single();
@@ -160,18 +152,12 @@ export async function getGlobalVotingStatus(): Promise<'open' | 'closed'> {
   return status ? JSON.parse(status) : 'closed';
 }
 
-/**
- * Sets global voting status.
- */
 export async function setGlobalVotingStatus(status: 'open' | 'closed'): Promise<void> {
   localStorage.setItem('pageant_voting_status', JSON.stringify(status));
   await pushLocalMutation('pageant_voting_status', status);
   broadcastDataChange();
 }
 
-/**
- * Gets aggregated global vote counts.
- */
 export async function getGlobalVotes(): Promise<VoteRecord[]> {
   if (isSupabaseConfigured) {
     const { data, error } = await supabase.from('pageant_votes').select('*');
@@ -184,9 +170,6 @@ export async function getGlobalVotes(): Promise<VoteRecord[]> {
   return votes ? JSON.parse(votes) : [];
 }
 
-/**
- * Records a vote and updates Supabase.
- */
 export async function recordGlobalVote(contestantId: string): Promise<void> {
   const votes = await getGlobalVotes();
   const existing = votes.find(v => v.contestantId === contestantId);
@@ -210,9 +193,6 @@ export async function recordGlobalVote(contestantId: string): Promise<void> {
   broadcastDataChange();
 }
 
-/**
- * Resets all votes.
- */
 export async function resetGlobalVotes(): Promise<void> {
   localStorage.setItem('pageant_votes', JSON.stringify([]));
   if (isSupabaseConfigured) {

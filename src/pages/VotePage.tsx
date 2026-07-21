@@ -1,11 +1,11 @@
 "use client";
 
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { Contestant, getDBData, getEventInfo } from '@/utils/db';
-import { getGlobalVotingStatus, getGlobalVotes, recordGlobalVote, isSupabaseConfigured, startRealtimeSync } from '@/utils/sync';
+import { Contestant, getEventInfo } from '@/utils/db';
+import { getGlobalVotingStatus, getGlobalVotes, recordGlobalVote, getGlobalContestants, startRealtimeSync } from '@/utils/sync';
 import { showSuccess, showError } from '@/utils/toast';
 import { Trophy, CheckCircle, Sparkles, AlertTriangle, Calendar, MapPin } from 'lucide-react';
 
@@ -46,7 +46,9 @@ export const VotePage = () => {
 
   const loadVotingState = async () => {
     setIsLoading(true);
-    const activeContestants = getDBData<Contestant>('pageant_contestants').filter(c => c.isActive);
+    
+    // Fetch live contestant data directly from Supabase to completely bypass stale local storage
+    const activeContestants = (await getGlobalContestants()).filter(c => c.isActive);
     setContestants(activeContestants);
     setEventInfo(getEventInfo());
 
@@ -66,7 +68,8 @@ export const VotePage = () => {
 
   const syncVotingStatus = async () => {
     try {
-      const activeContestants = getDBData<Contestant>('pageant_contestants').filter(c => c.isActive);
+      // Reload and ensure exact same database row alignment
+      const activeContestants = (await getGlobalContestants()).filter(c => c.isActive);
       setContestants(activeContestants);
       setEventInfo(getEventInfo());
       await syncVotingStateWithVotes(activeContestants);
@@ -200,13 +203,13 @@ export const VotePage = () => {
                 <div className="pt-8 text-center space-y-4 p-6">
                   <div className="relative h-64 w-64 mx-auto rounded-full overflow-hidden border-4 border-yellow-500/50 shadow-2xl bg-slate-900">
                     <img 
-                      src={peopleChoiceWinner.photo} 
-                      alt={peopleChoiceWinner.name}
+                      src={peopleChoiceWinner.contestant.photo} 
+                      alt={peopleChoiceWinner.contestant.name}
                       className="w-full h-full object-cover"
                     />
                   </div>
                   <div className="space-y-1">
-                    <span className="text-xs uppercase font-bold text-yellow-400">Candidate #{peopleChoiceWinner.number}</span>
+                    <span className="text-xs uppercase font-bold text-yellow-400">Candidate #{peopleChoiceWinner.contestant.number}</span>
                     <h2 className="text-2xl font-black">{peopleChoiceWinner.name}</h2>
                     <p className="text-sm text-slate-400 font-semibold">{peopleChoiceWinner.municipality}</p>
                   </div>
