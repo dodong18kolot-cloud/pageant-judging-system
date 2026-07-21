@@ -122,6 +122,7 @@ export async function pushLocalMutation(table: string, data: any) {
     }
   } catch (err) {
     console.error(`[CrownCast Sync] Mutation write-through failed for table ${table}:`, err);
+    throw err; // Bubble the database exception up to the UI toast layers
   }
 }
 
@@ -135,6 +136,7 @@ export async function pushLocalDelete(table: string, idField: string, idValue: s
     if (error) throw error;
   } catch (err) {
     console.error(`[CrownCast Sync] Deletion write-through failed for table ${table}:`, err);
+    throw err; // Propagate delete exceptions
   }
 }
 
@@ -201,6 +203,7 @@ export async function recordGlobalVote(contestantId: string): Promise<void> {
     const { error } = await supabase.from('pageant_votes').upsert({ contestantId, votes: newCount });
     if (error) {
       console.error("[CrownCast Sync] recordGlobalVote upsert failed:", error.message);
+      throw error;
     }
   }
   broadcastDataChange();
@@ -217,6 +220,7 @@ export async function resetGlobalVotes(): Promise<void> {
       const { error } = await supabase.from('pageant_votes').upsert({ contestantId: v.contestantId, votes: 0 });
       if (error) {
         console.error("[CrownCast Sync] resetGlobalVotes clear loop failed:", error.message);
+        throw error;
       }
     }
   }
