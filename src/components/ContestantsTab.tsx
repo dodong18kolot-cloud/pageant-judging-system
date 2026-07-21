@@ -1,6 +1,13 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useState, useRef } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';<dyad-write path="src/components/ContestantsTab.tsx" description="Add Supabase Storage file picker, image previews, 5MB validation constraints, and file uploading loaders.">
+"use client";
+
+import React, { useState, useRef } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -9,7 +16,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
 import { Switch } from '@/components/ui/switch';
 import { Contestant } from '@/utils/db';
-import { Plus, Trash2, Pencil, Search } from 'lucide-react';
+import { isSupabaseConfigured, supabase } from '@/utils/sync';
+import { showSuccess, showError } from '@/utils/toast';
+import { Plus, Trash2, Pencil, Search, Upload, Loader2, Image as ImageIcon } from 'lucide-react';
 
 interface ContestantsTabProps {
   contestants: Contestant[];
@@ -18,6 +27,9 @@ interface ContestantsTabProps {
   onToggleContestant: (id: string, active: boolean) => void;
   onDeleteContestant: (id: string) => void;
 }
+
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5MB
+const ALLOWED_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 export const ContestantsTab = ({
   contestants,
@@ -29,15 +41,98 @@ export const ContestantsTab = ({
   const [isOpen, setIsOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
   
+  // State for Add Contestant Form
   const [newContestant, setNewContestant] = useState({ number: 0, name: '', age: 18, municipality: '', photo: '' });
-  const [editingContestant, setEditingContestant] = useState<{ id: string; number: number; name: string; age: number; municipality: string; photo: string } | null>(null);
+  const [newPhotoFile, setNewPhotoFile] = useState<File | null>(null);
+  const [newPhotoPreview, setNewPhotoPreview] = useState<string>('');
+  const addFileInputRef = useRef<HTMLInputElement>(null);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  // State for Edit Contestant Form
+  const [editingContestant, setEditingContestant] = useState<{ id: string; number: number; name: string; age: number; municipality: string; photo: string } | null>(null);
+  const [editPhotoFile, setEditPhotoFile] = useState<File | null>(null);
+  const [editPhotoPreview, setEditPhotoPreview] = useState<string>('');
+  const editFileInputRef = useRef<HTMLInputElement>(null);
+
+  // General upload handler to Supabase storage bucket "contestant-photos"
+  const handleUploadToSupabase = async (file: File): Promise<string> => {
+    if (!isSupabaseConfigured) {
+      console.warn("[Storage] Supabase is not configured. Falling back to default URL placeholder.");
+      // Just return a standard fallback placeholder
+      return URL.createObjectURL(file);
+    }
+
+    const fileExt = file.name.split('.').pop() || 'jpg';
+    const fileName = `contestants/${Date.now()}_${Math.random().toString(36).substr(2, 9)}.${fileExt}`;
+
+    const { error: uploadError } = await supabase.storage
+      .from('contestant-photos')
+      .upload(fileName, file, {
+        cacheControl: '3600',
+        upsert: false
+      });
+
+    if (uploadError) {
+      throw uploadError;
+    }
+
+    const { data: urlData } = supabase.storage
+      .from('contestant-photos')
+      .getPublicUrl(fileName);
+
+    return urlData.publicUrl;
+  };
+
+  const validateAndSetFile = (
+    file: File | null, 
+    setFileState: (file: File | null) => void, 
+    setPreviewState: (url: string) => void
+  ) => {
+    if (!file) return;
+
+    if (!ALLOWED_TYPES.includes(file.type)) {
+      showError("Unsupported file type! Please choose a JPG, PNG or WEBP image.");
+      return;
+    }
+
+    if (file.size > MAX_FILE_SIZE) {
+      showError("File is too large! Maximum limit is 5MB.");
+      return;
+    }
+
+    setFileState(file);
+    setPreviewState(URL.createObjectURL(file));
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    onAddContestant(newContestant);
-    setNewContestant({ number: 0, name: '', age: 18, municipality: '', photo: '' });
-    setIsOpen(false);
+    setIsUploading(true);
+
+    try {
+      let photoUrl = newContestant.photo || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&q=80&w=400';
+      
+      if (newPhotoFile) {
+        photoUrl = await handleUploadToSupabase(newPhotoFile);
+      }
+
+      onAddContestant({
+        ...newContestant,
+        photo: photoUrl
+      });
+
+      // Reset Form State
+      setNewContestant({ number: 0, name: '', age: 18, municipality: '', photo: '' });
+      setNewPhotoFile(null);
+      setNewPhotoPreview('');
+      if (addFileInputRef.current) addFileInputRef.current.value = '';
+      setIsOpen(false);
+    } catch (error: any) {
+      console.error("[Storage Upload Error]", error);
+      showError(`Photo Upload failed: ${error.message || 'Check Supabase bucket settings.'}`);
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const handleEditClick = (c: Contestant) => {
@@ -49,15 +144,40 @@ export const ContestantsTab = ({
       municipality: c.municipality,
       photo: c.photo
     });
+    setEditPhotoFile(null);
+    setEditPhotoPreview(c.photo);
     setIsEditOpen(true);
   };
 
-  const handleEditSubmit = (e: React.FormEvent) => {
+  const handleEditSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingContestant) return;
-    onEditContestant(editingContestant.id, editingContestant);
-    setIsEditOpen(false);
-    setEditingContestant(null);
+    setIsUploading(true);
+
+    try {
+      let photoUrl = editingContestant.photo;
+
+      if (editPhotoFile) {
+        photoUrl = await handleUploadToSupabase(editPhotoFile);
+      }
+
+      onEditContestant(editingContestant.id, {
+        ...editingContestant,
+        photo: photoUrl
+      });
+
+      // Reset
+      setEditPhotoFile(null);
+      setEditPhotoPreview('');
+      if (editFileInputRef.current) editFileInputRef.current.value = '';
+      setIsEditOpen(false);
+      setEditingContestant(null);
+    } catch (error: any) {
+      console.error("[Storage Upload Error]", error);
+      showError(`Photo Upload failed: ${error.message || 'Check Supabase bucket settings.'}`);
+    } finally {
+      setIsUploading(false);
+    }
   };
 
   const filteredContestants = contestants.filter(c => {
@@ -77,13 +197,21 @@ export const ContestantsTab = ({
           <p className="text-muted-foreground text-xs">Registered profiles, active status flags, and department assignments.</p>
         </div>
 
-        <Dialog open={isOpen} onOpenChange={setIsOpen}>
+        <Dialog open={isOpen} onOpenChange={(open) => {
+          if (!isUploading) {
+            setIsOpen(open);
+            if (!open) {
+              setNewPhotoPreview('');
+              setNewPhotoFile(null);
+            }
+          }
+        }}>
           <DialogTrigger asChild>
             <Button className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold gap-1.5 self-stretch sm:self-auto">
               <Plus className="h-4 w-4" /> Add Candidate
             </Button>
           </DialogTrigger>
-          <DialogContent>
+          <DialogContent className="max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>Add New Pageant Candidate</DialogTitle>
               <DialogDescription>Create contestant profile inside the registry database.</DialogDescription>
@@ -133,18 +261,60 @@ export const ContestantsTab = ({
                   onChange={(e) => setNewContestant({...newContestant, municipality: e.target.value})}
                 />
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="candidatePhoto">Profile Image URL</Label>
+              
+              {/* Profile Image Upload Input */}
+              <div className="space-y-2 pt-2 border-t border-dashed">
+                <Label className="font-bold flex items-center gap-1.5">
+                  <Upload className="h-4 w-4 text-indigo-600" /> Contestant Photo Upload
+                </Label>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                  <div className="md:col-span-8">
+                    <Input
+                      ref={addFileInputRef}
+                      type="file"
+                      accept="image/png, image/jpeg, image/webp"
+                      onChange={(e) => validateAndSetFile(e.target.files ? e.target.files[0] : null, setNewPhotoFile, setNewPhotoPreview)}
+                      disabled={isUploading}
+                      className="cursor-pointer file:text-indigo-700 file:font-semibold"
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">Accepts JPG, PNG, WEBP files up to 5MB.</p>
+                  </div>
+                  <div className="md:col-span-4 flex justify-center">
+                    {newPhotoPreview ? (
+                      <div className="relative w-16 h-16 rounded-full border border-slate-300 overflow-hidden shadow-sm">
+                        <img src={newPhotoPreview} alt="Preview" className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <div className="w-16 h-16 rounded-full border border-slate-200 border-dashed bg-slate-50 flex flex-col items-center justify-center text-slate-400">
+                        <ImageIcon className="h-6 w-6 stroke-[1.5]" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1 pt-2">
+                <Label htmlFor="candidatePhoto" className="text-slate-500 font-medium">Or Use Profile Image URL</Label>
                 <Input 
                   id="candidatePhoto" 
                   placeholder="https://..." 
                   value={newContestant.photo}
                   onChange={(e) => setNewContestant({...newContestant, photo: e.target.value})}
+                  disabled={!!newPhotoFile}
                 />
               </div>
-              <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">Save Candidate</Button>
+
+              <DialogFooter className="pt-2">
+                <Button type="button" variant="ghost" onClick={() => setIsOpen(false)} disabled={isUploading}>Cancel</Button>
+                <Button type="submit" disabled={isUploading} className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold gap-1.5">
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Uploading Photo...
+                    </>
+                  ) : (
+                    "Save Candidate"
+                  )}
+                </Button>
               </DialogFooter>
             </form>
           </DialogContent>
@@ -226,8 +396,16 @@ export const ContestantsTab = ({
       </Card>
 
       {/* Edit Candidate Dialog Modal */}
-      <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent>
+      <Dialog open={isEditOpen} onOpenChange={(open) => {
+        if (!isUploading) {
+          setIsEditOpen(open);
+          if (!open) {
+            setEditPhotoPreview('');
+            setEditPhotoFile(null);
+          }
+        }
+      }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit Candidate Profile</DialogTitle>
             <DialogDescription>Modify demographic data or photo paths for this candidate.</DialogDescription>
@@ -274,17 +452,59 @@ export const ContestantsTab = ({
                   onChange={(e) => setEditingContestant({...editingContestant, municipality: e.target.value})}
                 />
               </div>
-              <div className="space-y-1">
-                <Label htmlFor="editCandidatePhoto">Photo Image URL</Label>
+
+              {/* Edit Image Upload Input */}
+              <div className="space-y-2 pt-2 border-t border-dashed">
+                <Label className="font-bold flex items-center gap-1.5">
+                  <Upload className="h-4 w-4 text-indigo-600" /> Update Contestant Photo
+                </Label>
+                <div className="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+                  <div className="md:col-span-8">
+                    <Input
+                      ref={editFileInputRef}
+                      type="file"
+                      accept="image/png, image/jpeg, image/webp"
+                      onChange={(e) => validateAndSetFile(e.target.files ? e.target.files[0] : null, setEditPhotoFile, setEditPhotoPreview)}
+                      disabled={isUploading}
+                      className="cursor-pointer file:text-indigo-700 file:font-semibold"
+                    />
+                    <p className="text-[10px] text-muted-foreground mt-1">Accepts JPG, PNG, WEBP files up to 5MB.</p>
+                  </div>
+                  <div className="md:col-span-4 flex justify-center">
+                    {editPhotoPreview ? (
+                      <div className="relative w-16 h-16 rounded-full border border-slate-300 overflow-hidden shadow-sm">
+                        <img src={editPhotoPreview} alt="Preview" className="w-full h-full object-cover" />
+                      </div>
+                    ) : (
+                      <div className="w-16 h-16 rounded-full border border-slate-200 border-dashed bg-slate-50 flex flex-col items-center justify-center text-slate-400">
+                        <ImageIcon className="h-6 w-6 stroke-[1.5]" />
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              <div className="space-y-1 pt-2">
+                <Label htmlFor="editCandidatePhoto" className="text-slate-500 font-medium">Or Use Profile Image URL</Label>
                 <Input 
                   id="editCandidatePhoto" 
                   value={editingContestant.photo}
                   onChange={(e) => setEditingContestant({...editingContestant, photo: e.target.value})}
+                  disabled={!!editPhotoFile}
                 />
               </div>
+
               <DialogFooter>
-                <Button type="button" variant="ghost" onClick={() => setIsEditOpen(false)}>Cancel</Button>
-                <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold">Save Changes</Button>
+                <Button type="button" variant="ghost" onClick={() => setIsEditOpen(false)} disabled={isUploading}>Cancel</Button>
+                <Button type="submit" disabled={isUploading} className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold gap-1.5">
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" /> Saving...
+                    </>
+                  ) : (
+                    "Save Changes"
+                  )}
+                </Button>
               </DialogFooter>
             </form>
           )}
