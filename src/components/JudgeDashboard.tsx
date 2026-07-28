@@ -246,40 +246,40 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
       <JudgeNavbar currentUser={currentUser} onLogout={onLogout} />
 
-      <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 py-6 sm:py-8 space-y-6">
         
-        {/* Event Information Block */}
-        <div className="bg-gradient-to-r from-slate-900 to-indigo-950 p-6 rounded-2xl text-white shadow-md border border-indigo-500/10 space-y-3">
-          <div className="flex items-center gap-2 text-indigo-300 uppercase tracking-widest text-xs font-black">
-            <Sparkles className="h-4 w-4" /> Live Event Briefing
+        {/* Event Information Block - responsive padding, theme, venue info */}
+        <div className="bg-gradient-to-r from-slate-900 to-indigo-950 p-4 sm:p-6 rounded-xl sm:rounded-2xl text-white shadow-md border border-indigo-500/10 space-y-2 sm:space-y-3">
+          <div className="flex items-center gap-1.5 text-indigo-300 uppercase tracking-widest text-[10px] sm:text-xs font-black">
+            <Sparkles className="h-3.5 w-3.5 sm:h-4 sm:w-4" /> Live Event Briefing
           </div>
           <div>
-            <h2 className="text-2xl font-black">{eventInfo.title}</h2>
-            <p className="text-sm text-slate-300 font-medium">Theme: {eventInfo.theme}</p>
+            <h2 className="text-xl sm:text-2xl font-black">{eventInfo.title}</h2>
+            <p className="text-xs sm:text-sm text-slate-300 font-medium">Theme: {eventInfo.theme}</p>
           </div>
-          <div className="flex flex-wrap gap-x-6 gap-y-2 pt-2 border-t border-indigo-500/20 text-xs text-slate-300 font-semibold">
-            <div className="flex items-center gap-1"><MapPin className="h-3.5 w-3.5 text-indigo-400" /> Venue: {eventInfo.venue}</div>
-            <div className="flex items-center gap-1"><Calendar className="h-3.5 w-3.5 text-indigo-400" /> Date: {eventInfo.date}</div>
-            <div className="bg-indigo-600/35 border border-indigo-500/30 px-2 py-0.5 rounded text-white font-mono uppercase">Branch: {eventInfo.branch}</div>
+          <div className="flex flex-wrap gap-x-4 sm:gap-x-6 gap-y-2 pt-3 border-t border-indigo-500/20 text-[10px] sm:text-xs text-slate-300 font-semibold">
+            <div className="flex items-center gap-1"><MapPin className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-indigo-400" /> Venue: {eventInfo.venue}</div>
+            <div className="flex items-center gap-1"><Calendar className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-indigo-400" /> Date: {eventInfo.date}</div>
+            <div className="bg-indigo-600/35 border border-indigo-500/30 px-1.5 py-0.5 rounded text-white font-mono uppercase text-[9px] sm:text-[10px]">Branch: {eventInfo.branch}</div>
           </div>
         </div>
 
         {!selectedContestant ? (
           <div className="space-y-6">
-            <div className="bg-white dark:bg-slate-950 p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+            <div className="bg-white dark:bg-slate-950 p-4 sm:p-6 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
               <div>
-                <h2 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+                <h2 className="text-lg sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
                   Welcome, Honorable Judge
                 </h2>
-                <p className="text-muted-foreground text-sm">
+                <p className="text-muted-foreground text-xs sm:text-sm mt-0.5">
                   Select a candidate from the roster below to score or edit draft evaluations in real-time.
                 </p>
               </div>
               <div className="flex items-center gap-2 self-stretch sm:self-auto justify-between">
-                <Button variant="outline" size="sm" onClick={loadData} className="gap-1 font-bold border-slate-300">
-                  <RefreshCw className="h-4 w-4" /> Sync Lists
+                <Button variant="outline" size="sm" onClick={loadData} className="gap-1 font-bold border-slate-300 h-9 sm:h-8 text-xs">
+                  <RefreshCw className="h-3.5 w-3.5" /> Sync Lists
                 </Button>
-                <div className="bg-slate-100 dark:bg-slate-800 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 dark:text-slate-300">
+                <div className="bg-slate-100 dark:bg-slate-800 px-2.5 py-1 rounded-lg text-[10px] sm:text-xs font-semibold text-slate-700 dark:text-slate-300 whitespace-nowrap">
                   Scored: {submissions.filter(s => s.judgeId === currentUser.id && s.isFinal).length} / {contestants.length}
                 </div>
               </div>
@@ -297,12 +297,12 @@ export const JudgeDashboard = ({ currentUser, onLogout }: JudgeDashboardProps) =
             <Button 
               variant="outline" 
               onClick={() => { setSelectedContestant(null); loadData(); }} 
-              className="gap-2 text-slate-700 font-bold hover:bg-slate-100"
+              className="gap-2 text-slate-700 font-bold hover:bg-slate-100 h-10 text-xs sm:text-sm"
             >
               <ArrowLeft className="h-4 w-4" /> Return to Roster Selection
             </Button>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
               <div className="lg:col-span-4">
                 <ContestantProfileCard contestant={selectedContestant} />
               </div>

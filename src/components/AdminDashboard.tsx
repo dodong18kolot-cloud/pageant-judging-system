@@ -447,36 +447,36 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-900 pb-12">
-      {/* Navbar */}
-      <nav className="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 text-white shadow-md py-4 px-6 sticky top-0 z-40">
+      {/* Navbar - Responsive paddings */}
+      <nav className="bg-gradient-to-r from-slate-950 via-slate-900 to-indigo-950 text-white shadow-md py-4 px-4 sm:px-6 sticky top-0 z-40">
         <div className="max-w-7xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-2">
-            <Trophy className="h-6 w-6 text-amber-400" />
-            <h1 className="font-extrabold text-lg tracking-wider font-mono">CROWNCAST ADMINISTRATIVE DECK</h1>
+            <Trophy className="h-5.5 w-5.5 text-amber-400 shrink-0" />
+            <h1 className="font-extrabold text-sm sm:text-lg tracking-wider font-mono">CROWNCAST ADMINISTRATIVE DECK</h1>
           </div>
-          <div className="flex items-center gap-4">
-            <div className="hidden md:block text-right">
+          <div className="flex items-center gap-3">
+            <div className="hidden sm:block text-right">
               <p className="text-sm font-semibold">{currentUser.fullName}</p>
               <p className="text-xs text-amber-400 font-mono font-semibold">Authorized System Director</p>
             </div>
-            <Button variant="destructive" size="sm" onClick={onLogout} className="bg-red-600 hover:bg-red-700 font-semibold">
+            <Button variant="destructive" size="sm" onClick={onLogout} className="bg-red-600 hover:bg-red-700 font-semibold px-2.5 sm:px-3 text-xs sm:text-sm h-8 sm:h-9">
               Log Out
             </Button>
           </div>
         </div>
       </nav>
 
-      <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
+      <div className="max-w-7xl mx-auto px-4 py-6 sm:py-8 space-y-6">
         
-        {/* Real-time Summary Dashboard Cards */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Real-time Summary Dashboard Cards - Responsively flow: 1 col on mobile, 2 on tablet, 4 on desktop */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           <Card className="bg-white border shadow-sm">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Contestants</p>
-                <h3 className="text-3xl font-black text-indigo-600">{statTotalContestants}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-widest">Contestants</p>
+                <h3 className="text-2xl sm:text-3xl font-black text-indigo-600 mt-1">{statTotalContestants}</h3>
               </div>
-              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold">
+              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center shrink-0">
                 <Users className="h-5 w-5" />
               </div>
             </CardContent>
@@ -484,10 +484,10 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
           <Card className="bg-white border shadow-sm">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Panel Judges</p>
-                <h3 className="text-3xl font-black text-indigo-600">{statTotalJudges}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-widest">Panel Judges</p>
+                <h3 className="text-2xl sm:text-3xl font-black text-indigo-600 mt-1">{statTotalJudges}</h3>
               </div>
-              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold">
+              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center shrink-0">
                 <Lock className="h-5 w-5" />
               </div>
             </CardContent>
@@ -495,10 +495,10 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
           <Card className="bg-white border shadow-sm">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Departments</p>
-                <h3 className="text-3xl font-black text-indigo-600">{statTotalDepartments}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-widest">Departments</p>
+                <h3 className="text-2xl sm:text-3xl font-black text-indigo-600 mt-1">{statTotalDepartments}</h3>
               </div>
-              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center font-bold">
+              <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-full flex items-center justify-center shrink-0">
                 <Landmark className="h-5 w-5" />
               </div>
             </CardContent>
@@ -506,10 +506,10 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
           <Card className="bg-white border shadow-sm">
             <CardContent className="p-4 flex items-center justify-between">
               <div>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Submissions</p>
-                <h3 className="text-3xl font-black text-emerald-600">{statTotalSubmissions}</h3>
+                <p className="text-[10px] sm:text-xs font-bold text-slate-500 uppercase tracking-widest">Submissions</p>
+                <h3 className="text-2xl sm:text-3xl font-black text-emerald-600 mt-1">{statTotalSubmissions}</h3>
               </div>
-              <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center font-bold">
+              <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center shrink-0">
                 <CheckSquare className="h-5 w-5" />
               </div>
             </CardContent>
@@ -517,30 +517,34 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <div className="bg-white dark:bg-slate-950 p-4 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
-            <TabsList className="grid grid-cols-2 md:grid-cols-6 w-full md:w-auto gap-1">
-              <TabsTrigger value="rankings" className="font-bold">
-                <BarChart3 className="h-4 w-4 mr-1.5" /> Rankings
-              </TabsTrigger>
-              <TabsTrigger value="contestants" className="font-bold">
-                <Landmark className="h-4 w-4 mr-1.5" /> Contestants
-              </TabsTrigger>
-              <TabsTrigger value="judges" className="font-bold">
-                <Lock className="h-4 w-4 mr-1.5" /> Judges Matrix
-              </TabsTrigger>
-              <TabsTrigger value="voting" className="font-bold">
-                <QrCode className="h-4 w-4 mr-1.5 text-indigo-600" /> Online Voting
-              </TabsTrigger>
-              <TabsTrigger value="criteria" className="font-bold">
-                <Sliders className="h-4 w-4 mr-1.5" /> Configuration
-              </TabsTrigger>
-              <TabsTrigger value="logs" className="font-bold">
-                <History className="h-4 w-4 mr-1.5" /> Audit Trail
-              </TabsTrigger>
-            </TabsList>
+          
+          {/* Tabs Container - Features a smooth horizontal swipeable scroll container on mobile devices to preserve horizontal space! */}
+          <div className="bg-white dark:bg-slate-950 p-2 sm:p-3 rounded-xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col md:flex-row justify-between items-stretch md:items-center gap-3">
+            <div className="overflow-x-auto w-full md:w-auto -mx-2 px-2 scrollbar-none">
+              <TabsList className="flex md:grid md:grid-cols-6 w-max md:w-auto bg-transparent p-0 gap-1 select-none">
+                <TabsTrigger value="rankings" className="font-bold px-3 py-1.5 text-xs h-9">
+                  <BarChart3 className="h-3.5 w-3.5 mr-1" /> Rankings
+                </TabsTrigger>
+                <TabsTrigger value="contestants" className="font-bold px-3 py-1.5 text-xs h-9">
+                  <Landmark className="h-3.5 w-3.5 mr-1" /> Contestants
+                </TabsTrigger>
+                <TabsTrigger value="judges" className="font-bold px-3 py-1.5 text-xs h-9">
+                  <Lock className="h-3.5 w-3.5 mr-1" /> Judges Matrix
+                </TabsTrigger>
+                <TabsTrigger value="voting" className="font-bold px-3 py-1.5 text-xs h-9 text-indigo-600">
+                  <QrCode className="h-3.5 w-3.5 mr-1" /> Online Voting
+                </TabsTrigger>
+                <TabsTrigger value="criteria" className="font-bold px-3 py-1.5 text-xs h-9">
+                  <Sliders className="h-3.5 w-3.5 mr-1" /> Configuration
+                </TabsTrigger>
+                <TabsTrigger value="logs" className="font-bold px-3 py-1.5 text-xs h-9">
+                  <History className="h-3.5 w-3.5 mr-1" /> Audit Trail
+                </TabsTrigger>
+              </TabsList>
+            </div>
             
-            <Button variant="outline" size="sm" onClick={loadAllData} className="gap-1 text-slate-700 font-bold self-end md:self-auto">
-              <RefreshCw className="h-4 w-4" /> Sync Records
+            <Button variant="outline" size="sm" onClick={loadAllData} className="gap-1 text-slate-700 font-bold h-9 text-xs justify-center md:self-auto w-full md:w-auto border-slate-300">
+              <RefreshCw className="h-3.5 w-3.5" /> Sync Records
             </Button>
           </div>
 
@@ -584,28 +588,28 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
           {/* Tab 3.5: Online Voting tab */}
           <TabsContent value="voting" className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
               
               {/* Controls Column */}
               <div className="lg:col-span-4 space-y-6">
                 
                 {/* Voting Status Panel */}
                 <Card className="shadow-md border">
-                  <CardHeader className="bg-slate-50 border-b">
-                    <CardTitle className="text-base font-bold flex items-center gap-1.5">
-                      <QrCode className="h-5 w-5 text-indigo-600" /> Voting Configuration
+                  <CardHeader className="bg-slate-50 border-b p-4">
+                    <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-1.5">
+                      <QrCode className="h-4.5 w-4.5 text-indigo-600" /> Voting Configuration
                     </CardTitle>
-                    <CardDescription>Toggle people's choice voting or wipe vote counts.</CardDescription>
+                    <CardDescription className="text-xs">Toggle people's choice voting or wipe vote counts.</CardDescription>
                   </CardHeader>
-                  <CardContent className="pt-6 space-y-4">
-                    <div className="flex justify-between items-center bg-slate-100 p-3.5 rounded-xl border">
-                      <span className="font-bold text-slate-600 text-sm font-mono">VOTING STATUS:</span>
+                  <CardContent className="p-4 sm:p-6 space-y-4">
+                    <div className="flex justify-between items-center bg-slate-100 p-3 sm:p-3.5 rounded-xl border">
+                      <span className="font-bold text-slate-600 text-xs sm:text-sm font-mono">VOTING STATUS:</span>
                       {votingStatus === 'open' ? (
-                        <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs px-2.5 py-1">
+                        <Badge className="bg-emerald-500 hover:bg-emerald-600 text-white font-black text-xs px-2 py-0.5 sm:px-2.5 sm:py-1">
                           🟢 OPEN
                         </Badge>
                       ) : (
-                        <Badge className="bg-red-500 hover:bg-red-600 text-white font-black text-xs px-2.5 py-1">
+                        <Badge className="bg-red-500 hover:bg-red-600 text-white font-black text-xs px-2 py-0.5 sm:px-2.5 sm:py-1">
                           🔴 CLOSED
                         </Badge>
                       )}
@@ -616,7 +620,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                         <Button 
                           onClick={handleOpenVoting} 
                           disabled={isLoadingVotes}
-                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold gap-1"
+                          className="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold gap-1 text-xs sm:text-sm h-11"
                         >
                           Open Voting Portal
                         </Button>
@@ -624,7 +628,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                         <Button 
                           onClick={handleCloseVoting} 
                           disabled={isLoadingVotes}
-                          className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold gap-1"
+                          className="w-full bg-red-600 hover:bg-red-700 text-white font-extrabold gap-1 text-xs sm:text-sm h-11"
                         >
                           Close Voting Portal
                         </Button>
@@ -634,7 +638,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                         variant="outline" 
                         onClick={handleResetVotes} 
                         disabled={isLoadingVotes}
-                        className="w-full border-slate-300 font-bold gap-1 text-red-600 hover:bg-red-50 hover:text-red-700"
+                        className="w-full border-slate-300 font-bold gap-1 text-red-600 hover:bg-red-50 hover:text-red-700 text-xs sm:text-sm h-10"
                       >
                         Reset Votes
                       </Button>
@@ -645,21 +649,21 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                 {/* QR Code Card Panel */}
                 {votingStatus === 'open' && (
                   <Card className="shadow-md border border-indigo-500/10 overflow-hidden text-center">
-                    <CardHeader className="bg-indigo-50/50 border-b">
-                      <CardTitle className="text-sm font-bold text-indigo-900">QR Code Scanner</CardTitle>
-                      <CardDescription className="text-xs">Have bank employees scan this QR Code to vote on their mobile phones!</CardDescription>
+                    <CardHeader className="bg-indigo-50/50 border-b p-4">
+                      <CardTitle className="text-xs sm:text-sm font-bold text-indigo-900">QR Code Scanner</CardTitle>
+                      <CardDescription className="text-[11px]">Have bank employees scan this QR Code to vote on their mobile phones!</CardDescription>
                     </CardHeader>
-                    <CardContent className="p-6 flex flex-col items-center justify-center space-y-4">
+                    <CardContent className="p-4 sm:p-6 flex flex-col items-center justify-center space-y-4">
                       {qrCodeImageUrl && (
                         <div className="bg-white p-3 rounded-2xl shadow border border-slate-200">
                           <img 
                             src={qrCodeImageUrl} 
                             alt="Online Voting QR Code" 
-                            className="w-48 h-48"
+                            className="w-40 h-40 sm:w-48 sm:h-48"
                           />
                         </div>
                       )}
-                      <div className="text-xs font-mono bg-slate-100 p-2 rounded text-slate-500 select-all font-semibold max-w-full truncate">
+                      <div className="text-[10px] sm:text-xs font-mono bg-slate-100 p-2 rounded text-slate-500 select-all font-semibold max-w-full truncate">
                         {publicVoteUrl}
                       </div>
                     </CardContent>
@@ -673,11 +677,11 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                 {/* Highlight People's Choice Winner */}
                 {peopleChoiceWinner && (
                   <Card className="relative overflow-hidden bg-gradient-to-r from-yellow-50 to-amber-100/10 border-2 border-yellow-500 shadow-md">
-                    <div className="absolute top-0 right-0 bg-yellow-500 text-slate-950 text-center font-black py-1 px-4 text-xs uppercase tracking-widest rounded-bl-lg">
-                      🏆 Leading People's Choice Award
+                    <div className="absolute top-0 right-0 bg-yellow-500 text-slate-950 text-center font-black py-1 px-3 text-[9px] sm:text-xs uppercase tracking-widest rounded-bl-lg">
+                      🏆 Leading
                     </div>
-                    <CardContent className="p-6 flex items-center gap-6">
-                      <div className="h-20 w-20 rounded-full overflow-hidden border-2 border-yellow-500 shadow-lg bg-slate-200">
+                    <CardContent className="p-4 sm:p-6 flex flex-col sm:flex-row items-center gap-4 sm:gap-6 text-center sm:text-left">
+                      <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-full overflow-hidden border-2 border-yellow-500 shadow-lg bg-slate-200 shrink-0">
                         <img 
                           src={peopleChoiceWinner.contestant.photo} 
                           alt={peopleChoiceWinner.contestant.name}
@@ -685,28 +689,28 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                         />
                       </div>
                       <div className="space-y-1">
-                        <span className="text-xs text-yellow-700 font-extrabold uppercase">Candidate #{peopleChoiceWinner.contestant.number}</span>
-                        <h3 className="text-xl font-black">{peopleChoiceWinner.contestant.name}</h3>
+                        <span className="text-[10px] sm:text-xs text-yellow-700 font-extrabold uppercase">Candidate #{peopleChoiceWinner.contestant.number}</span>
+                        <h3 className="text-lg sm:text-xl font-black">{peopleChoiceWinner.contestant.name}</h3>
                         <p className="text-xs text-slate-500 font-semibold">{peopleChoiceWinner.contestant.municipality}</p>
                       </div>
-                      <div className="ml-auto text-right">
-                        <span className="text-xs text-slate-400 block font-bold uppercase">Audited Votes</span>
-                        <span className="text-3xl font-black text-yellow-600">{peopleChoiceWinner.votes}</span>
+                      <div className="sm:ml-auto text-center sm:text-right pt-2 sm:pt-0 border-t sm:border-0 w-full sm:w-auto">
+                        <span className="text-[10px] sm:text-xs text-slate-400 block font-bold uppercase">Audited Votes</span>
+                        <span className="text-2xl sm:text-3xl font-black text-yellow-600">{peopleChoiceWinner.votes}</span>
                       </div>
                     </CardContent>
                   </Card>
                 )}
 
                 {/* Audit Monitor Standings Table */}
-                <Card className="shadow-md border">
-                  <CardHeader className="bg-slate-50 border-b">
-                    <CardTitle className="text-base font-bold flex justify-between items-center">
+                <Card className="shadow-md border overflow-hidden">
+                  <CardHeader className="bg-slate-50 border-b p-4">
+                    <CardTitle className="text-sm sm:text-base font-bold flex flex-col sm:flex-row justify-between sm:items-center gap-2">
                       <span>Live Audit Vote Standings</span>
-                      <Badge className="bg-slate-200 text-slate-700 font-mono hover:bg-slate-200 border-none font-bold text-xs py-0.5 px-2">
+                      <Badge className="bg-slate-200 text-slate-700 font-mono hover:bg-slate-200 border-none font-bold text-xs py-0.5 px-2 self-start sm:self-auto">
                         Total Cast: {totalVotesCastSum} votes
                       </Badge>
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="text-xs">
                       Ranking computed instantly in real-time. This table is strictly visible ONLY to authorized system admin.
                     </CardDescription>
                   </CardHeader>
@@ -714,21 +718,21 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                     <Table>
                       <TableHeader className="bg-slate-100/50">
                         <TableRow>
-                          <TableHead className="w-16 text-center font-bold">Rank</TableHead>
-                          <TableHead className="w-20 text-center font-bold">No.</TableHead>
-                          <TableHead className="font-bold">Full Name</TableHead>
-                          <TableHead className="font-bold">Department</TableHead>
-                          <TableHead className="text-right font-bold text-indigo-600 pr-6">Total Votes</TableHead>
+                          <TableHead className="w-16 text-center font-bold text-xs">Rank</TableHead>
+                          <TableHead className="w-20 text-center font-bold text-xs">No.</TableHead>
+                          <TableHead className="font-bold text-xs">Full Name</TableHead>
+                          <TableHead className="font-bold text-xs">Department</TableHead>
+                          <TableHead className="text-right font-bold text-indigo-600 pr-6 text-xs">Total Votes</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {sortedVotesList.map((item, index) => (
                           <TableRow key={item.contestant.id}>
-                            <TableCell className="text-center font-black text-slate-500">#{index + 1}</TableCell>
-                            <TableCell className="text-center font-extrabold text-indigo-600 font-mono">#{item.contestant.number}</TableCell>
-                            <TableCell className="font-extrabold text-slate-800 dark:text-slate-100">{item.contestant.name}</TableCell>
-                            <TableCell className="font-medium text-slate-500">{item.contestant.municipality}</TableCell>
-                            <TableCell className="text-right font-black text-lg text-indigo-600 pr-6 font-mono">{item.votes} Votes</TableCell>
+                            <TableCell className="text-center font-black text-slate-500 text-xs">#{index + 1}</TableCell>
+                            <TableCell className="text-center font-extrabold text-indigo-600 font-mono text-xs">#{item.contestant.number}</TableCell>
+                            <TableCell className="font-extrabold text-slate-800 dark:text-slate-100 text-xs">{item.contestant.name}</TableCell>
+                            <TableCell className="font-medium text-slate-500 text-xs">{item.contestant.municipality}</TableCell>
+                            <TableCell className="text-right font-black text-sm sm:text-base text-indigo-600 pr-6 font-mono">{item.votes} Votes</TableCell>
                           </TableRow>
                         ))}
                       </TableBody>
@@ -742,24 +746,24 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
           {/* Tab 4: Configuration & Formulas */}
           <TabsContent value="criteria" className="space-y-6">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8">
               <div className="lg:col-span-8 space-y-6">
                 
                 {/* Event Information Configuration Form */}
                 <Card className="shadow-lg border">
-                  <CardHeader className="bg-slate-50 dark:bg-slate-950/40 border-b">
-                    <CardTitle className="text-base font-bold flex items-center gap-1.5 text-slate-950">
-                      <Landmark className="h-5 w-5 text-indigo-600" /> Event Information Settings
+                  <CardHeader className="bg-slate-50 dark:bg-slate-950/40 border-b p-4">
+                    <CardTitle className="text-sm sm:text-base font-bold flex items-center gap-1.5 text-slate-950">
+                      <Landmark className="h-4.5 w-4.5 text-indigo-600 shrink-0" /> Event Information Settings
                     </CardTitle>
-                    <CardDescription>
+                    <CardDescription className="text-xs">
                       Customize the branding, venue, branch and dates appearing on results sheets and judge portal headers.
                     </CardDescription>
                   </CardHeader>
-                  <CardContent className="pt-6">
+                  <CardContent className="p-4 sm:p-6 pt-6">
                     <form onSubmit={handleUpdateEventInfo} className="space-y-4">
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <Label htmlFor="eventTitle" className="font-bold">Pageant Title</Label>
+                          <Label htmlFor="eventTitle" className="font-bold text-xs sm:text-sm">Pageant Title</Label>
                           <Input 
                             id="eventTitle" 
                             value={eventDetails.title}
@@ -768,7 +772,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="eventBranch" className="font-bold">Company / Branch</Label>
+                          <Label htmlFor="eventBranch" className="font-bold text-xs sm:text-sm">Company / Branch</Label>
                           <Input 
                             id="eventBranch" 
                             value={eventDetails.branch}
@@ -778,7 +782,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                         </div>
                       </div>
                       <div className="space-y-1">
-                        <Label htmlFor="eventTheme" className="font-bold">Branding / Theme tagline</Label>
+                        <Label htmlFor="eventTheme" className="font-bold text-xs sm:text-sm">Branding / Theme tagline</Label>
                         <Input 
                           id="eventTheme" 
                           value={eventDetails.theme}
@@ -788,7 +792,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div className="space-y-1">
-                          <Label htmlFor="eventVenue" className="font-bold">Venue Location</Label>
+                          <Label htmlFor="eventVenue" className="font-bold text-xs sm:text-sm">Venue Location</Label>
                           <Input 
                             id="eventVenue" 
                             value={eventDetails.venue}
@@ -797,7 +801,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                           />
                         </div>
                         <div className="space-y-1">
-                          <Label htmlFor="eventDate" className="font-bold">Event Date</Label>
+                          <Label htmlFor="eventDate" className="font-bold text-xs sm:text-sm">Event Date</Label>
                           <Input 
                             id="eventDate" 
                             value={eventDetails.date}
@@ -807,7 +811,7 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
                         </div>
                       </div>
                       <div className="pt-4 border-t flex justify-end">
-                        <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-6">
+                        <Button type="submit" className="bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold px-6 w-full sm:w-auto h-11 sm:h-10 text-xs sm:text-sm">
                           Save Event Details
                         </Button>
                       </div>
@@ -828,20 +832,20 @@ export const AdminDashboard = ({ currentUser, onLogout }: AdminDashboardProps) =
 
               <div className="lg:col-span-4 space-y-6">
                 <Card className="border-red-500/20 shadow-md">
-                  <CardHeader className="bg-red-50/50 dark:bg-slate-950/40 border-b">
-                    <CardTitle className="text-red-600 text-base flex items-center gap-1.5 font-bold">
-                      <ShieldAlert className="h-5 w-5" /> Maintenance & Diagnostics
+                  <CardHeader className="bg-red-50/50 dark:bg-slate-950/40 border-b p-4">
+                    <CardTitle className="text-red-600 text-sm sm:text-base flex items-center gap-1.5 font-bold">
+                      <ShieldAlert className="h-4.5 w-4.5 shrink-0" /> Maintenance & Diagnostics
                     </CardTitle>
-                    <CardDescription>Actions regarding cleanups or system restarts.</CardDescription>
+                    <CardDescription className="text-xs">Actions regarding cleanups or system restarts.</CardDescription>
                   </CardHeader>
-                  <CardContent className="pt-6 space-y-4">
+                  <CardContent className="p-4 sm:p-6 pt-6 space-y-4">
                     <p className="text-xs text-slate-600 leading-relaxed">
                       To restart simulations, mock users, default scores, or purge local database storages, trigger a factory system reset.
                     </p>
                     <Button 
                       variant="destructive" 
                       onClick={handleSystemReset}
-                      className="w-full bg-red-600 hover:bg-red-700 font-bold"
+                      className="w-full bg-red-600 hover:bg-red-700 font-bold h-11 text-xs sm:text-sm"
                     >
                       Factory Reset System
                     </Button>

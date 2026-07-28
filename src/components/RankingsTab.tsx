@@ -95,7 +95,6 @@ export const RankingsTab = ({
   const list = calculateRankings();
   
   // Determine if any scores have been submitted yet.
-  // If the total submitted scores count for all contestants is 0, the pageant has not started.
   const hasScores = list.some(item => item.submittedCount > 0);
 
   const champion = hasScores ? list[0] : null;
@@ -274,25 +273,25 @@ export const RankingsTab = ({
   return (
     <div className="space-y-6">
       
-      {/* Printable Report Panel */}
+      {/* Printable Report Panel - Responsive padding and buttons */}
       <Card className="shadow-md border border-slate-200">
-        <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-center gap-4">
+        <CardContent className="p-4 flex flex-col sm:flex-row justify-between items-stretch sm:items-center gap-3">
           <div>
             <h4 className="font-bold text-sm text-slate-800">Print Certified Pageant Reports</h4>
             <p className="text-xs text-muted-foreground">Download or print results tables for physical signing and archival tracking.</p>
           </div>
-          <div className="flex gap-2 w-full sm:w-auto">
+          <div className="flex flex-col sm:flex-row gap-2 shrink-0">
             <Button 
               variant="outline" 
               onClick={handlePrintFinalResults} 
-              className="gap-1.5 font-bold text-slate-700 flex-1 sm:flex-initial"
+              className="gap-1.5 font-bold text-slate-700 h-10 text-xs sm:text-sm justify-center"
             >
               <Printer className="h-4 w-4" /> Print Final Standings
             </Button>
             <Button 
               variant="outline" 
               onClick={handlePrintIndividualScores} 
-              className="gap-1.5 font-bold text-slate-700 flex-1 sm:flex-initial"
+              className="gap-1.5 font-bold text-slate-700 h-10 text-xs sm:text-sm justify-center"
             >
               <Printer className="h-4 w-4" /> Print Individual Scoresheet
             </Button>
@@ -301,37 +300,37 @@ export const RankingsTab = ({
       </Card>
 
       {!hasScores ? (
-        <Card className="border border-slate-200 bg-slate-50/50 dark:bg-slate-900/40 p-12 text-center flex flex-col items-center justify-center space-y-4">
+        <Card className="border border-slate-200 bg-slate-50/50 dark:bg-slate-900/40 p-8 sm:p-12 text-center flex flex-col items-center justify-center space-y-4">
           <div className="p-4 bg-indigo-50 dark:bg-indigo-950/40 rounded-full text-indigo-600 dark:text-indigo-400">
-            <Trophy className="h-12 w-12 stroke-[1.5]" />
+            <Trophy className="h-10 w-10 sm:h-12 sm:w-12 stroke-[1.5]" />
           </div>
           <div className="space-y-2 max-w-md">
-            <h3 className="font-bold text-xl text-slate-900 dark:text-slate-100">Live Standings Not Started</h3>
-            <p className="text-sm text-muted-foreground leading-relaxed">
+            <h3 className="font-bold text-lg sm:text-xl text-slate-900 dark:text-slate-100">Live Standings Not Started</h3>
+            <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
               No judge has submitted finalized scores scorecard yet. Once the panel starts locking and submitting score sheets, the live standings leaderboard and champion podium results will appear here.
             </p>
           </div>
         </Card>
       ) : (
         <>
-          {/* Podium Results Banner */}
+          {/* Podium Results Banner - flow layout beautifully */}
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
             {/* Champion Card */}
             {champion && (
-              <Card className="relative overflow-hidden bg-gradient-to-b from-amber-50 to-amber-100/30 border-2 border-amber-500 shadow-md transform hover:scale-105 transition-all">
-                <div className="absolute top-0 right-0 bg-amber-500 text-slate-950 font-black px-4 py-1.5 rounded-bl-xl flex items-center gap-1 text-xs">
-                  <Crown className="h-4 w-4 text-slate-950" /> CHAMPION
+              <Card className="relative overflow-hidden bg-gradient-to-b from-amber-50 to-amber-100/30 border-2 border-amber-500 shadow-md transform hover:scale-102 transition-all">
+                <div className="absolute top-0 right-0 bg-amber-500 text-slate-950 font-black px-4 py-1.5 rounded-bl-xl flex items-center gap-1 text-[10px] sm:text-xs">
+                  <Crown className="h-3.5 w-3.5 text-slate-950" /> CHAMPION
                 </div>
                 <CardContent className="p-6 text-center space-y-4">
-                  <div className="text-4xl">🥇</div>
+                  <div className="text-3xl sm:text-4xl">🥇</div>
                   <div className="space-y-1">
-                    <span className="font-mono text-amber-700 font-bold text-sm">CANDIDATE #{champion.contestant.number}</span>
-                    <h3 className="font-black text-xl text-amber-950">{champion.contestant.name}</h3>
+                    <span className="font-mono text-amber-700 font-bold text-xs sm:text-sm">CANDIDATE #{champion.contestant.number}</span>
+                    <h3 className="font-black text-lg sm:text-xl text-amber-950 line-clamp-1">{champion.contestant.name}</h3>
                     <p className="text-xs text-slate-600 font-semibold">{champion.contestant.municipality}</p>
                   </div>
                   <div className="pt-2 border-t border-amber-200/50">
-                    <span className="text-xs text-muted-foreground block font-bold">Weighted Average</span>
-                    <span className="text-2xl font-black text-amber-700">{champion.averageWeightedScore}%</span>
+                    <span className="text-[10px] sm:text-xs text-muted-foreground block font-bold">Weighted Average</span>
+                    <span className="text-xl sm:text-2xl font-black text-amber-700">{champion.averageWeightedScore}%</span>
                   </div>
                 </CardContent>
               </Card>
@@ -340,19 +339,19 @@ export const RankingsTab = ({
             {/* 1st Runner Up Card */}
             {runnerUp1 && (
               <Card className="relative overflow-hidden bg-gradient-to-b from-slate-50 to-slate-100/30 border-2 border-slate-300 shadow-md">
-                <div className="absolute top-0 right-0 bg-slate-300 text-slate-950 font-black px-4 py-1.5 rounded-bl-xl text-xs">
+                <div className="absolute top-0 right-0 bg-slate-300 text-slate-950 font-black px-4 py-1.5 rounded-bl-xl text-[10px] sm:text-xs">
                   1st RUNNER-UP
                 </div>
                 <CardContent className="p-6 text-center space-y-4">
-                  <div className="text-4xl">🥈</div>
+                  <div className="text-3xl sm:text-4xl">🥈</div>
                   <div className="space-y-1">
-                    <span className="font-mono text-slate-700 font-bold text-sm">CANDIDATE #{runnerUp1.contestant.number}</span>
-                    <h3 className="font-black text-xl text-slate-950">{runnerUp1.contestant.name}</h3>
+                    <span className="font-mono text-slate-700 font-bold text-xs sm:text-sm">CANDIDATE #{runnerUp1.contestant.number}</span>
+                    <h3 className="font-black text-lg sm:text-xl text-slate-950 line-clamp-1">{runnerUp1.contestant.name}</h3>
                     <p className="text-xs text-slate-600 font-semibold">{runnerUp1.contestant.municipality}</p>
                   </div>
                   <div className="pt-2 border-t border-slate-200/50">
-                    <span className="text-xs text-muted-foreground block font-bold">Weighted Average</span>
-                    <span className="text-2xl font-black text-slate-600">{runnerUp1.averageWeightedScore}%</span>
+                    <span className="text-[10px] sm:text-xs text-muted-foreground block font-bold">Weighted Average</span>
+                    <span className="text-xl sm:text-2xl font-black text-slate-600">{runnerUp1.averageWeightedScore}%</span>
                   </div>
                 </CardContent>
               </Card>
@@ -361,19 +360,19 @@ export const RankingsTab = ({
             {/* 2nd Runner Up Card */}
             {runnerUp2 && (
               <Card className="relative overflow-hidden bg-gradient-to-b from-amber-50/20 to-amber-100/10 border-2 border-amber-700/30 shadow-md">
-                <div className="absolute top-0 right-0 bg-amber-700/20 text-amber-950 font-black px-4 py-1.5 rounded-bl-xl text-xs">
+                <div className="absolute top-0 right-0 bg-amber-700/20 text-amber-950 font-black px-4 py-1.5 rounded-bl-xl text-[10px] sm:text-xs">
                   2nd RUNNER-UP
                 </div>
                 <CardContent className="p-6 text-center space-y-4">
-                  <div className="text-4xl">🥉</div>
+                  <div className="text-3xl sm:text-4xl">🥉</div>
                   <div className="space-y-1">
-                    <span className="font-mono text-amber-800 font-bold text-sm">CANDIDATE #{runnerUp2.contestant.number}</span>
-                    <h3 className="font-black text-xl text-slate-950">{runnerUp2.contestant.name}</h3>
+                    <span className="font-mono text-amber-800 font-bold text-xs sm:text-sm">CANDIDATE #{runnerUp2.contestant.number}</span>
+                    <h3 className="font-black text-lg sm:text-xl text-slate-950 line-clamp-1">{runnerUp2.contestant.name}</h3>
                     <p className="text-xs text-slate-600 font-semibold">{runnerUp2.contestant.municipality}</p>
                   </div>
                   <div className="pt-2 border-t border-amber-200/50">
-                    <span className="text-xs text-muted-foreground block font-bold">Weighted Average</span>
-                    <span className="text-2xl font-black text-amber-800">{runnerUp2.averageWeightedScore}%</span>
+                    <span className="text-[10px] sm:text-xs text-muted-foreground block font-bold">Weighted Average</span>
+                    <span className="text-xl sm:text-2xl font-black text-amber-800">{runnerUp2.averageWeightedScore}%</span>
                   </div>
                 </CardContent>
               </Card>
@@ -383,32 +382,32 @@ export const RankingsTab = ({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
             {/* Table Rankings */}
             <div className="lg:col-span-8 space-y-6">
-              <Card className="shadow-lg border-2 border-indigo-500/20">
-                <CardHeader className="bg-indigo-50 dark:bg-slate-950/40 border-b">
-                  <div className="flex justify-between items-center">
+              <Card className="shadow-lg border-2 border-indigo-500/20 overflow-hidden">
+                <CardHeader className="bg-indigo-50 dark:bg-slate-950/40 border-b p-4 sm:p-6">
+                  <div className="flex flex-col sm:flex-row justify-between sm:items-center gap-3">
                     <div>
-                      <CardTitle className="text-xl flex items-center gap-2 text-slate-900 dark:text-slate-100">
-                        <Trophy className="h-5 w-5 text-amber-500" /> Pageant Live Leaderboard Rankings
+                      <CardTitle className="text-base sm:text-xl flex items-center gap-2 text-slate-900 dark:text-slate-100">
+                        <Trophy className="h-5 w-5 text-amber-500 shrink-0" /> Pageant Live Leaderboard Rankings
                       </CardTitle>
-                      <CardDescription>
+                      <CardDescription className="text-xs">
                         Averages computed dynamically in real-time. Ties broken by the chosen primary criteria.
                       </CardDescription>
                     </div>
-                    <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1 px-2.5">
+                    <Badge className="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1 px-2.5 self-start sm:self-auto text-xs whitespace-nowrap">
                       Tiebreaker Active
                     </Badge>
                   </div>
                 </CardHeader>
-                <CardContent className="p-0">
-                  <Table>
+                <div className="overflow-x-auto w-full block scrollbar-thin">
+                  <Table className="min-w-[650px] w-full">
                     <TableHeader className="bg-slate-100/70">
                       <TableRow>
-                        <TableHead className="w-16 text-center font-bold">Rank</TableHead>
-                        <TableHead className="font-bold">Candidate</TableHead>
-                        <TableHead className="font-bold">Department</TableHead>
-                        <TableHead className="text-center font-bold">Judges In</TableHead>
-                        <TableHead className="text-right font-bold text-amber-600">Tiebreaker Score</TableHead>
-                        <TableHead className="text-right font-bold text-indigo-600">Weighted Average</TableHead>
+                        <TableHead className="w-16 text-center font-bold text-xs">Rank</TableHead>
+                        <TableHead className="font-bold text-xs">Candidate</TableHead>
+                        <TableHead className="font-bold text-xs">Department</TableHead>
+                        <TableHead className="text-center font-bold text-xs">Judges In</TableHead>
+                        <TableHead className="text-right font-bold text-amber-600 text-xs">Tiebreaker Score</TableHead>
+                        <TableHead className="text-right font-bold text-indigo-600 text-xs">Weighted Average</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -428,25 +427,25 @@ export const RankingsTab = ({
                                   {index + 1}
                                 </span>
                               ) : (
-                                <span className="font-mono text-slate-500">{index + 1}</span>
+                                <span className="font-mono text-slate-500 text-xs">{index + 1}</span>
                               )}
                             </TableCell>
                             <TableCell>
                               <div className="flex items-center gap-3">
-                                <span className="font-black text-sm text-indigo-600">#{item.contestant.number}</span>
-                                <span className="font-extrabold text-slate-900 dark:text-slate-100">{item.contestant.name}</span>
+                                <span className="font-black text-xs sm:text-sm text-indigo-600">#{item.contestant.number}</span>
+                                <span className="font-extrabold text-slate-900 dark:text-slate-100 text-xs sm:text-sm">{item.contestant.name}</span>
                               </div>
                             </TableCell>
-                            <TableCell className="font-medium text-slate-600">{item.contestant.municipality}</TableCell>
+                            <TableCell className="font-medium text-slate-600 text-xs sm:text-sm">{item.contestant.municipality}</TableCell>
                             <TableCell className="text-center">
-                              <Badge variant="secondary" className="font-mono">
+                              <Badge variant="secondary" className="font-mono text-[10px] sm:text-xs">
                                 {item.submittedCount} / {judges.filter(j => j.isActive).length}
                               </Badge>
                             </TableCell>
-                            <TableCell className="text-right font-semibold text-slate-600">
+                            <TableCell className="text-right font-semibold text-slate-600 text-xs sm:text-sm">
                               {item.averagePrimaryScore.toFixed(2)}%
                             </TableCell>
-                            <TableCell className="text-right font-black text-indigo-600 text-base">
+                            <TableCell className="text-right font-black text-indigo-600 text-sm sm:text-base">
                               {item.averageWeightedScore.toFixed(2)}%
                             </TableCell>
                           </TableRow>
@@ -454,16 +453,16 @@ export const RankingsTab = ({
                       })}
                     </TableBody>
                   </Table>
-                </CardContent>
+                </div>
               </Card>
             </div>
 
             {/* Judges Matrix Status Panel */}
             <div className="lg:col-span-4 space-y-6">
               <Card className="shadow-lg">
-                <CardHeader className="bg-slate-50 dark:bg-slate-950/40 border-b">
-                  <CardTitle className="text-lg">Real-time Matrix Status</CardTitle>
-                  <CardDescription>Overview of judges submission logs and progress ratios.</CardDescription>
+                <CardHeader className="bg-slate-50 dark:bg-slate-950/40 border-b p-4">
+                  <CardTitle className="text-sm sm:text-base">Real-time Matrix Status</CardTitle>
+                  <CardDescription className="text-xs">Overview of judges submission logs and progress ratios.</CardDescription>
                 </CardHeader>
                 <CardContent className="pt-6 space-y-4">
                   {judges.map(judge => {
@@ -472,10 +471,10 @@ export const RankingsTab = ({
                     const percent = totalC > 0 ? Math.round((judgeSubs / totalC) * 100) : 0;
 
                     return (
-                      <div key={judge.id} className="space-y-1.5 border-b pb-3 last:border-none last:pb-0">
-                        <div className="flex justify-between text-sm">
-                          <span className="font-bold text-slate-800 dark:text-slate-100">{judge.fullName}</span>
-                          <span className="font-semibold text-indigo-600 font-mono">{judgeSubs}/{totalC} ({percent}%)</span>
+                      <div key={judge.id} className="space-y-2 border-b pb-3 last:border-none last:pb-0">
+                        <div className="flex justify-between text-xs sm:text-sm gap-2">
+                          <span className="font-bold text-slate-800 dark:text-slate-100 line-clamp-1">{judge.fullName}</span>
+                          <span className="font-semibold text-indigo-600 font-mono shrink-0">{judgeSubs}/{totalC} ({percent}%)</span>
                         </div>
                         <div className="w-full bg-slate-200 dark:bg-slate-800 rounded-full h-2">
                           <div 
