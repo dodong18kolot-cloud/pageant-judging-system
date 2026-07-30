@@ -120,10 +120,20 @@ export const BasketballAdminApp = () => {
   };
 
   const onSaveGame = (gameId: string, data: any) => {
-    updateBasketballGameScore(gameId, data.scoreA, data.scoreB, data.status, data.quarter, '00:00');
+    updateBasketballGameScore(
+      gameId, 
+      data.scoreA, 
+      data.scoreB, 
+      data.status, 
+      data.quarter, 
+      '00:00', 
+      data.scheduledDate, 
+      data.time, 
+      data.quarterScores
+    );
     setEditingGame(null);
     loadData();
-    showSuccess('Match result saved.');
+    showSuccess('Match result and schedule saved successfully.');
   };
 
   if (!currentUser) {
@@ -132,20 +142,21 @@ export const BasketballAdminApp = () => {
         <Button variant="ghost" onClick={() => navigate('/')} className="absolute top-4 left-4 text-white hover:bg-white/10 gap-2 font-bold text-xs">
           <ArrowLeft className="h-4 w-4" /> Back to Hub
         </Button>
-        <Card className="w-full max-w-md bg-slate-950 border-slate-800 text-white">
+        <Card className="w-full max-w-md bg-slate-950 border-slate-800 text-white shadow-2xl">
           <CardHeader className="text-center">
             <Dribbble className="h-10 w-10 text-indigo-400 mx-auto mb-2" />
-            <CardTitle>HOOPCAST ADMIN</CardTitle>
+            <CardTitle className="text-2xl font-black">HOOPCAST CONSOLE</CardTitle>
+            <CardDescription className="text-slate-400 text-xs">Official Scorekeeper & Admin Login</CardDescription>
           </CardHeader>
           <form onSubmit={handleLogin}>
             <CardContent className="space-y-4">
               <div className="space-y-2">
                 <Label>Username</Label>
-                <Input value={username} onChange={e => setUsername(e.target.value)} className="bg-slate-900 border-slate-800" required />
+                <Input value={username} onChange={e => setUsername(e.target.value)} className="bg-slate-900 border-slate-800" placeholder="hoopadmin" required />
               </div>
               <div className="space-y-2">
                 <Label>Password</Label>
-                <Input type="password" value={password} onChange={e => setPassword(e.target.value)} className="bg-slate-900 border-slate-800" required />
+                <Input type="password" value={password} onChange={e => setPassword(e.target.value)} className="bg-slate-900 border-slate-800" placeholder="••••••••" required />
               </div>
             </CardContent>
             <CardFooter>
