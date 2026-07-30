@@ -2,13 +2,14 @@
 
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Dribbble, ArrowLeft, Trophy, Calendar, MapPin, Lock, Users, History, LayoutList } from 'lucide-react';
 import { BasketballTeam, BasketballPlayer, BasketballGame, getBasketballDBData, getBasketballEventInfo, initializeBasketballDB } from '@/utils/basketballDb';
+import BasketballScheduleView from '@/components/BasketballScheduleView';
 import BasketballBracket from '@/components/BasketballBracket';
 
 export const BasketballHub = () => {
@@ -17,7 +18,7 @@ export const BasketballHub = () => {
   const [players, setPlayers] = useState<BasketballPlayer[]>([]);
   const [games, setGames] = useState<BasketballGame[]>([]);
   const [eventInfo, setEventInfo] = useState({ title: '', theme: '', branch: '', venue: '', date: '' });
-  const [activeTab, setActiveTab] = useState('bracket');
+  const [activeTab, setActiveTab] = useState('schedule');
 
   useEffect(() => {
     initializeBasketballDB();
@@ -58,10 +59,10 @@ export const BasketballHub = () => {
         </div>
       </nav>
 
-      <div className="max-w-6xl mx-auto px-4 py-8 space-y-8">
+      <div className="max-w-6xl mx-auto px-4 py-6 sm:py-8 space-y-6 sm:space-y-8">
         
         {/* Banner */}
-        <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 p-6 rounded-2xl border border-indigo-500/25 shadow-2xl text-center space-y-3">
+        <div className="bg-gradient-to-r from-indigo-950 via-slate-900 to-indigo-950 p-5 sm:p-6 rounded-2xl border border-indigo-500/25 shadow-2xl text-center space-y-3">
           <div className="inline-flex items-center gap-1.5 text-indigo-400 uppercase tracking-widest text-xs font-black">
             <Dribbble className="h-4 w-4" /> Official Corporate Basketball League
           </div>
@@ -81,17 +82,14 @@ export const BasketballHub = () => {
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
           <div className="bg-slate-950 p-2 rounded-xl border border-slate-800 flex justify-center">
             <TabsList className="bg-transparent gap-2 flex-wrap">
-              <TabsTrigger value="bracket" className="font-bold text-xs gap-1">
-                <Trophy className="h-3.5 w-3.5" /> Bracket
-              </TabsTrigger>
               <TabsTrigger value="schedule" className="font-bold text-xs gap-1">
-                <LayoutList className="h-3.5 w-3.5" /> Schedule
+                <LayoutList className="h-3.5 w-3.5 text-indigo-400" /> Schedule
+              </TabsTrigger>
+              <TabsTrigger value="bracket" className="font-bold text-xs gap-1">
+                <Trophy className="h-3.5 w-3.5" /> Bracket Tree
               </TabsTrigger>
               <TabsTrigger value="rankings" className="font-bold text-xs gap-1">
                 <Trophy className="h-3.5 w-3.5 text-yellow-400" /> Standings
-              </TabsTrigger>
-              <TabsTrigger value="history" className="font-bold text-xs gap-1">
-                <History className="h-3.5 w-3.5" /> Game History
               </TabsTrigger>
               <TabsTrigger value="rosters" className="font-bold text-xs gap-1">
                 <Users className="h-3.5 w-3.5" /> Player Rosters
@@ -99,51 +97,14 @@ export const BasketballHub = () => {
             </TabsList>
           </div>
 
-          {/* Tab 1: Bracket */}
-          <TabsContent value="bracket">
-            <BasketballBracket games={games} teams={teams} />
+          {/* Tab 1: Primary Schedule View */}
+          <TabsContent value="schedule">
+            <BasketballScheduleView games={games} teams={teams} />
           </TabsContent>
 
-          {/* Tab 2: Schedule of Games */}
-          <TabsContent value="schedule">
-            <Card className="bg-slate-950 border-slate-800 text-white overflow-hidden shadow-xl">
-              <CardHeader className="bg-slate-900 border-b border-slate-800">
-                <CardTitle className="text-base font-bold">Tournament Schedule & Matchups</CardTitle>
-              </CardHeader>
-              <Table>
-                <TableHeader className="bg-slate-900/80">
-                  <TableRow className="border-slate-800">
-                    <TableHead className="text-slate-400 font-bold text-xs">Match</TableHead>
-                    <TableHead className="text-slate-400 font-bold text-xs">Round</TableHead>
-                    <TableHead className="text-slate-400 font-bold text-xs text-center">Matchup</TableHead>
-                    <TableHead className="text-slate-400 font-bold text-xs text-right pr-6">Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {games.map(g => {
-                    const teamA = teams.find(t => t.id === g.teamAId);
-                    const teamB = teams.find(t => t.id === g.teamBId);
-
-                    return (
-                      <TableRow key={g.id} className="border-slate-800/60">
-                        <TableCell className="font-mono text-xs text-indigo-400 font-bold">Game #{g.matchNumber}</TableCell>
-                        <TableCell className="text-xs text-slate-300">Round {g.roundNumber}</TableCell>
-                        <TableCell className="text-center font-bold text-xs">
-                          <span className="text-indigo-300">{teamA ? teamA.name : 'TBD'}</span>
-                          <span className="text-slate-500 mx-2">vs</span>
-                          <span className="text-indigo-300">{teamB ? teamB.name : 'BYE / TBD'}</span>
-                        </TableCell>
-                        <TableCell className="text-right pr-6">
-                          <Badge variant="outline" className={`text-[10px] font-mono ${g.status === 'finished' ? 'border-emerald-500 text-emerald-400' : 'border-slate-700 text-slate-400'}`}>
-                            {g.status.toUpperCase()}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </Card>
+          {/* Tab 2: Bracket Tree */}
+          <TabsContent value="bracket">
+            <BasketballBracket games={games} teams={teams} />
           </TabsContent>
 
           {/* Tab 3: Rankings / Standings */}
@@ -186,43 +147,7 @@ export const BasketballHub = () => {
             </Card>
           </TabsContent>
 
-          {/* Tab 4: Match History */}
-          <TabsContent value="history">
-            <Card className="bg-slate-950 border-slate-800 text-white overflow-hidden shadow-xl">
-              <CardHeader className="bg-slate-900 border-b border-slate-800">
-                <CardTitle className="text-base font-bold">Past Game Results</CardTitle>
-              </CardHeader>
-              <Table>
-                <TableHeader className="bg-slate-900/80">
-                  <TableRow className="border-slate-800">
-                    <TableHead className="text-slate-400 font-bold text-xs">Round</TableHead>
-                    <TableHead className="text-slate-400 font-bold text-xs">Team A</TableHead>
-                    <TableHead className="text-slate-400 font-bold text-xs text-center">Score</TableHead>
-                    <TableHead className="text-slate-400 font-bold text-xs text-right pr-6">Team B</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {games.filter(g => g.status === 'finished').map(g => {
-                    const teamA = teams.find(t => t.id === g.teamAId);
-                    const teamB = teams.find(t => t.id === g.teamBId);
-
-                    return (
-                      <TableRow key={g.id} className="border-slate-800/60">
-                        <TableCell className="text-xs font-mono text-indigo-400">Round {g.roundNumber}</TableCell>
-                        <TableCell className="font-bold text-xs">{teamA ? teamA.name : 'BYE'}</TableCell>
-                        <TableCell className="text-center font-mono font-black text-sm text-yellow-400">
-                          {g.scoreA} - {g.scoreB}
-                        </TableCell>
-                        <TableCell className="text-right pr-6 font-bold text-xs">{teamB ? teamB.name : 'BYE'}</TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </Card>
-          </TabsContent>
-
-          {/* Tab 5: Player Rosters */}
+          {/* Tab 4: Player Rosters */}
           <TabsContent value="rosters">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
               {teams.map(t => {
