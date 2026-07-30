@@ -98,3 +98,5 @@ export const BasketballPlayersTab = ({ players, teams, onAddPlayer, onDeletePlay
     </div>
   );
 };
+
+export default BasketballPlayersTab;
