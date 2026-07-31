@@ -10,11 +10,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { 
   BasketballUser, BasketballTeam, BasketballPlayer, BasketballGame, 
   getBasketballDBData, saveBasketballDBData, getActiveBasketballSession, 
-  setActiveBasketballSession, initializeBasketballDB, generateSingleEliminationBracket, 
-  updateBasketballGameScore 
+  setActiveBasketballSession, initializeBasketballDB, updateBasketballGameScore 
 } from '@/utils/basketballDb';
 import { showSuccess, showError } from '@/utils/toast';
-import { Dribbble, KeyRound, ArrowLeft, RefreshCw, Calendar } from 'lucide-react';
+import { Dribbble, ArrowLeft, RefreshCw, Calendar } from 'lucide-react';
 
 import BasketballAdminNavbar from '@/components/BasketballAdminNavbar';
 import BasketballTeamsTab from '@/components/BasketballTeamsTab';
@@ -84,20 +83,14 @@ export const BasketballAdminApp = () => {
     };
     const updated = [...teams, created];
     saveBasketballDBData('basketball_teams', updated);
-    const newSchedule = generateSingleEliminationBracket(updated);
-    saveBasketballDBData('basketball_games', newSchedule);
     setTeams(updated);
-    setGames(newSchedule);
-    showSuccess('Team registered and bracket regenerated!');
+    showSuccess('Team registered successfully!');
   };
 
   const onDeleteTeam = (id: string) => {
     const filtered = teams.filter(t => t.id !== id);
     saveBasketballDBData('basketball_teams', filtered);
-    const newSchedule = generateSingleEliminationBracket(filtered);
-    saveBasketballDBData('basketball_games', newSchedule);
     setTeams(filtered);
-    setGames(newSchedule);
     showSuccess('Team removed.');
   };
 

@@ -101,6 +101,78 @@ const DEFAULT_BASKETBALL_EVENT: BasketballEventInfo = {
   format: 'single_elimination'
 };
 
+// Date helper strings relative to local date
+const getRelativeISO = (offsetDays: number): string => {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return d.toISOString().split('T')[0];
+};
+
+const DEFAULT_GAMES: BasketballGame[] = [
+  {
+    id: 'game_sample_1',
+    roundNumber: 1,
+    matchNumber: 1,
+    stageLabel: 'Round 1',
+    teamAId: 'team1',
+    teamBId: 'team2',
+    scoreA: 84,
+    scoreB: 76,
+    winnerTeamId: 'team1',
+    status: 'finished',
+    quarter: 'FINAL',
+    timeRemaining: '00:00',
+    venue: 'Main Gymnasium Court A',
+    scheduledAt: 'Round 1 - Game 1',
+    scheduledDate: getRelativeISO(-1),
+    time: '05:00 PM',
+    nextGameId: 'game_sample_3',
+    nextGameSlot: 'A',
+    quarterScores: { q1A: 20, q1B: 18, q2A: 22, q2B: 19, q3A: 18, q3B: 20, q4A: 24, q4B: 19 }
+  },
+  {
+    id: 'game_sample_2',
+    roundNumber: 1,
+    matchNumber: 2,
+    stageLabel: 'Round 1',
+    teamAId: 'team3',
+    teamBId: 'team4',
+    scoreA: 52,
+    scoreB: 48,
+    winnerTeamId: null,
+    status: 'live',
+    quarter: 'Q3',
+    timeRemaining: '04:12',
+    venue: 'Main Gymnasium Court A',
+    scheduledAt: 'Round 1 - Game 2',
+    scheduledDate: getRelativeISO(0),
+    time: '07:30 PM',
+    nextGameId: 'game_sample_3',
+    nextGameSlot: 'B',
+    quarterScores: { q1A: 18, q1B: 15, q2A: 20, q2B: 22, q3A: 14, q3B: 11, q4A: 0, q4B: 0 }
+  },
+  {
+    id: 'game_sample_3',
+    roundNumber: 2,
+    matchNumber: 3,
+    stageLabel: 'Finals',
+    teamAId: 'team1',
+    teamBId: null,
+    scoreA: 0,
+    scoreB: 0,
+    winnerTeamId: null,
+    status: 'upcoming',
+    quarter: 'Q1',
+    timeRemaining: '10:00',
+    venue: 'Main Gymnasium Court A',
+    scheduledAt: 'Finals - Game 3',
+    scheduledDate: getRelativeISO(1),
+    time: '08:00 PM',
+    nextGameId: null,
+    nextGameSlot: null
+  }
+];
+
 const STORAGE_KEYS = {
   USERS: 'basketball_users',
   TEAMS: 'basketball_teams',
@@ -110,28 +182,18 @@ const STORAGE_KEYS = {
   SESSION: 'basketball_session',
 };
 
-// Date helper strings relative to local date
-const getRelativeISO = (offsetDays: number): string => {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return d.toISOString().split('T')[0];
-};
-
 export const initializeBasketballDB = (force = false) => {
   if (!localStorage.getItem(STORAGE_KEYS.USERS) || force) {
     localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(DEFAULT_BASKETBALL_USERS));
     localStorage.setItem(STORAGE_KEYS.TEAMS, JSON.stringify(DEFAULT_TEAMS));
     localStorage.setItem(STORAGE_KEYS.PLAYERS, JSON.stringify(DEFAULT_PLAYERS));
     localStorage.setItem(STORAGE_KEYS.EVENT_INFO, JSON.stringify(DEFAULT_BASKETBALL_EVENT));
-
-    // Auto generate initial tournament bracket
-    const games = generateSingleEliminationBracket(DEFAULT_TEAMS);
-    localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(games));
+    localStorage.setItem(STORAGE_KEYS.GAMES, JSON.stringify(DEFAULT_GAMES));
 
     pushLocalMutation('basketball_users', DEFAULT_BASKETBALL_USERS);
     pushLocalMutation('basketball_teams', DEFAULT_TEAMS);
     pushLocalMutation('basketball_players', DEFAULT_PLAYERS);
-    pushLocalMutation('basketball_games', games);
+    pushLocalMutation('basketball_games', DEFAULT_GAMES);
     pushLocalMutation('basketball_event_info', DEFAULT_BASKETBALL_EVENT);
   }
 };
@@ -169,171 +231,6 @@ export const setActiveBasketballSession = (user: BasketballUser | null) => {
   } else {
     localStorage.removeItem(STORAGE_KEYS.SESSION);
   }
-};
-
-/**
- * AUTOMATIC BRACKET & SCHEDULE GENERATOR
- */
-export const generateSingleEliminationBracket = (teams: BasketballTeam[]): BasketballGame[] => {
-  if (teams.length < 2) return [];
-
-  const todayStr = getRelativeISO(0);
-  const tomorrowStr = getRelativeISO(1);
-  const yesterdayStr = getRelativeISO(-1);
-
-  const teamCount = teams.length;
-  let bracketSize = 1;
-  while (bracketSize < teamCount) {
-    bracketSize *= 2;
-  }
-
-  const numRounds = Math.log2(bracketSize);
-  const games: BasketballGame[] = [];
-
-  const roundMatchCounts: number[] = [];
-  let numMatchesInRound = bracketSize / 2;
-
-  for (let r = 1; r <= numRounds; r++) {
-    roundMatchCounts.push(numMatchesInRound);
-    numMatchesInRound = Math.floor(numMatchesInRound / 2);
-  }
-
-  const roundGamesMap: Record<number, BasketballGame[]> = {};
-
-  for (let r = numRounds; r >= 1; r--) {
-    const matchesInThisRound = roundMatchCounts[r - 1];
-    roundGamesMap[r] = [];
-
-    for (let m = 1; m <= matchesInThisRound; m++) {
-      const gameId = `game_r${r}_m${m}`;
-      
-      let nextGameId: string | null = null;
-      let nextGameSlot: 'A' | 'B' | null = null;
-
-      if (r < numRounds) {
-        const nextRoundMatchNumber = Math.ceil(m / 2);
-        nextGameId = `game_r${r + 1}_m${nextRoundMatchNumber}`;
-        nextGameSlot = m % 2 === 1 ? 'A' : 'B';
-      }
-
-      // Assign date section default
-      let gameDate = tomorrowStr;
-      let gameTime = "06:00 PM";
-      if (r === 1 && m === 1) {
-        gameDate = yesterdayStr; // Past game demo
-        gameTime = "05:00 PM";
-      } else if (r === 1 && m === 2) {
-        gameDate = todayStr; // Today game demo
-        gameTime = "07:30 PM";
-      } else if (r === numRounds) {
-        gameDate = tomorrowStr;
-        gameTime = "08:00 PM";
-      }
-
-      const game: BasketballGame = {
-        id: gameId,
-        roundNumber: r,
-        matchNumber: m,
-        stageLabel: r === numRounds ? 'Finals' : r === numRounds - 1 ? 'Semifinals' : `Round ${r}`,
-        teamAId: null,
-        teamBId: null,
-        scoreA: 0,
-        scoreB: 0,
-        winnerTeamId: null,
-        status: 'upcoming',
-        quarter: 'Q1',
-        timeRemaining: '10:00',
-        venue: 'Main Gymnasium Court A',
-        scheduledAt: `Round ${r} - Game ${m}`,
-        scheduledDate: gameDate,
-        time: gameTime,
-        nextGameId,
-        nextGameSlot
-      };
-
-      roundGamesMap[r].push(game);
-      games.push(game);
-    }
-  }
-
-  // Seed Teams into Round 1
-  const round1Games = roundGamesMap[1];
-  const shuffledTeams = [...teams];
-  let teamIdx = 0;
-
-  for (let m = 0; m < round1Games.length; m++) {
-    const game = round1Games[m];
-
-    if (teamIdx < shuffledTeams.length) {
-      game.teamAId = shuffledTeams[teamIdx].id;
-      teamIdx++;
-    }
-
-    if (teamIdx < shuffledTeams.length) {
-      game.teamBId = shuffledTeams[teamIdx].id;
-      teamIdx++;
-    } else {
-      // BYE! Team A automatically advances
-      if (game.teamAId && game.nextGameId) {
-        game.status = 'finished';
-        game.winnerTeamId = game.teamAId;
-        game.scoreA = 20;
-        game.scoreB = 0;
-
-        const targetNextGame = games.find(g => g.id === game.nextGameId);
-        if (targetNextGame) {
-          if (game.nextGameSlot === 'A') targetNextGame.teamAId = game.teamAId;
-          if (game.nextGameSlot === 'B') targetNextGame.teamBId = game.teamAId;
-        }
-      }
-    }
-  }
-
-  // Populate realistic sample score for yesterday's sample finished match
-  if (round1Games.length > 0 && round1Games[0].teamAId && round1Games[0].teamBId) {
-    const g1 = round1Games[0];
-    g1.status = 'finished';
-    g1.scoreA = 84;
-    g1.scoreB = 76;
-    g1.winnerTeamId = g1.teamAId;
-    g1.quarter = 'FINAL';
-    g1.scheduledDate = yesterdayStr;
-    g1.time = "05:00 PM";
-    g1.quarterScores = {
-      q1A: 20, q1B: 18,
-      q2A: 22, q2B: 19,
-      q3A: 18, q3B: 20,
-      q4A: 24, q4B: 19
-    };
-
-    if (g1.nextGameId) {
-      const nextG = games.find(g => g.id === g1.nextGameId);
-      if (nextG) {
-        if (g1.nextGameSlot === 'A') nextG.teamAId = g1.teamAId;
-        if (g1.nextGameSlot === 'B') nextG.teamBId = g1.teamAId;
-      }
-    }
-  }
-
-  // Populate sample live/today game
-  if (round1Games.length > 1 && round1Games[1].teamAId && round1Games[1].teamBId) {
-    const g2 = round1Games[1];
-    g2.status = 'live';
-    g2.scoreA = 52;
-    g2.scoreB = 48;
-    g2.quarter = 'Q3';
-    g2.timeRemaining = '04:12';
-    g2.scheduledDate = todayStr;
-    g2.time = "07:30 PM";
-    g2.quarterScores = {
-      q1A: 18, q1B: 15,
-      q2A: 20, q2B: 22,
-      q3A: 14, q3B: 11,
-      q4A: 0, q4B: 0
-    };
-  }
-
-  return games;
 };
 
 export const updateBasketballGameScore = (
