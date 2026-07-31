@@ -54,7 +54,12 @@ export async function startRealtimeSync() {
     { name: 'pageant_comments', localKey: 'pageant_comments' },
     { name: 'pageant_submissions', localKey: 'pageant_submissions' },
     { name: 'pageant_logs', localKey: 'pageant_logs' },
-    { name: 'pageant_votes', localKey: 'pageant_votes' }
+    { name: 'pageant_votes', localKey: 'pageant_votes' },
+    // Basketball System Tables
+    { name: 'basketball_games', localKey: 'basketball_games' },
+    { name: 'basketball_teams', localKey: 'basketball_teams' },
+    { name: 'basketball_players', localKey: 'basketball_players' },
+    { name: 'basketball_event_info', localKey: 'basketball_event_info' }
   ];
 
   const fetchAndCacheTable = async (table: string, localKey: string) => {

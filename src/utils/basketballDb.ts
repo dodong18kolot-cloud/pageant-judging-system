@@ -46,6 +46,7 @@ export interface BasketballGame {
   id: string;
   roundNumber: number;
   matchNumber: number;
+  stageLabel?: string; // Optional custom stage/round label e.g. "Quarterfinal", "Semifinals", "Finals"
   teamAId: string | null;
   teamBId: string | null;
   scoreA: number;
@@ -145,6 +146,13 @@ export const saveBasketballDBData = <T>(key: string, data: T[]) => {
   pushLocalMutation(key, data);
 };
 
+export const deleteBasketballGame = (gameId: string) => {
+  const games = getBasketballDBData<BasketballGame>('basketball_games');
+  const filtered = games.filter(g => g.id !== gameId);
+  localStorage.setItem('basketball_games', JSON.stringify(filtered));
+  pushLocalDelete('basketball_games', 'id', gameId);
+};
+
 export const getBasketballEventInfo = (): BasketballEventInfo => {
   const data = localStorage.getItem(STORAGE_KEYS.EVENT_INFO);
   return data ? JSON.parse(data) : DEFAULT_BASKETBALL_EVENT;
@@ -226,6 +234,7 @@ export const generateSingleEliminationBracket = (teams: BasketballTeam[]): Baske
         id: gameId,
         roundNumber: r,
         matchNumber: m,
+        stageLabel: r === numRounds ? 'Finals' : r === numRounds - 1 ? 'Semifinals' : `Round ${r}`,
         teamAId: null,
         teamBId: null,
         scoreA: 0,

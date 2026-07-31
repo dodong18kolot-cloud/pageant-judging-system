@@ -14,12 +14,13 @@ import {
   updateBasketballGameScore 
 } from '@/utils/basketballDb';
 import { showSuccess, showError } from '@/utils/toast';
-import { Dribbble, KeyRound, ArrowLeft, RefreshCw } from 'lucide-react';
+import { Dribbble, KeyRound, ArrowLeft, RefreshCw, Calendar } from 'lucide-react';
 
 import BasketballAdminNavbar from '@/components/BasketballAdminNavbar';
 import BasketballTeamsTab from '@/components/BasketballTeamsTab';
 import BasketballPlayersTab from '@/components/BasketballPlayersTab';
 import BasketballScorekeeperTab from '@/components/BasketballScorekeeperTab';
+import BasketballScheduleTab from '@/components/BasketballScheduleTab';
 import BasketballGameDialog from '@/components/BasketballGameDialog';
 
 export const BasketballAdminApp = () => {
@@ -31,7 +32,7 @@ export const BasketballAdminApp = () => {
   const [teams, setTeams] = useState<BasketballTeam[]>([]);
   const [players, setPlayers] = useState<BasketballPlayer[]>([]);
   const [games, setGames] = useState<BasketballGame[]>([]);
-  const [activeTab, setActiveTab] = useState('teams');
+  const [activeTab, setActiveTab] = useState('schedule');
   const [editingGame, setEditingGame] = useState<BasketballGame | null>(null);
 
   useEffect(() => {
@@ -173,17 +174,41 @@ export const BasketballAdminApp = () => {
       <BasketballAdminNavbar currentUser={currentUser} onLogout={handleLogout} />
       <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
         <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <div className="bg-slate-950 p-2 rounded-xl border border-slate-800 flex justify-between items-center gap-2">
-            <TabsList className="bg-transparent gap-2">
-              <TabsTrigger value="teams" className="font-bold text-xs">Teams ({teams.length})</TabsTrigger>
-              <TabsTrigger value="players" className="font-bold text-xs">Players ({players.length})</TabsTrigger>
-              <TabsTrigger value="scorekeeper" className="font-bold text-xs text-indigo-400">Scorekeeper</TabsTrigger>
+          <div className="bg-slate-950 p-2 rounded-xl border border-slate-800 flex justify-between items-center gap-2 flex-wrap">
+            <TabsList className="bg-transparent gap-2 flex-wrap">
+              <TabsTrigger value="schedule" className="font-bold text-xs text-indigo-400">
+                <Calendar className="h-3.5 w-3.5 mr-1" /> Schedule ({games.length})
+              </TabsTrigger>
+              <TabsTrigger value="teams" className="font-bold text-xs">
+                Teams ({teams.length})
+              </TabsTrigger>
+              <TabsTrigger value="players" className="font-bold text-xs">
+                Players ({players.length})
+              </TabsTrigger>
+              <TabsTrigger value="scorekeeper" className="font-bold text-xs">
+                Scorekeeper
+              </TabsTrigger>
             </TabsList>
-            <Button variant="outline" size="sm" onClick={loadData} className="gap-1 border-slate-700 text-xs font-bold"><RefreshCw className="h-3.5 w-3.5" /> Sync</Button>
+            <Button variant="outline" size="sm" onClick={loadData} className="gap-1 border-slate-700 text-xs font-bold">
+              <RefreshCw className="h-3.5 w-3.5" /> Sync
+            </Button>
           </div>
-          <TabsContent value="teams"><BasketballTeamsTab teams={teams} onAddTeam={onAddTeam} onDeleteTeam={onDeleteTeam} /></TabsContent>
-          <TabsContent value="players"><BasketballPlayersTab players={players} teams={teams} onAddPlayer={onAddPlayer} onDeletePlayer={onDeletePlayer} /></TabsContent>
-          <TabsContent value="scorekeeper"><BasketballScorekeeperTab games={games} teams={teams} onUpdateScore={setEditingGame} /></TabsContent>
+
+          <TabsContent value="schedule">
+            <BasketballScheduleTab games={games} teams={teams} onRefresh={loadData} />
+          </TabsContent>
+
+          <TabsContent value="teams">
+            <BasketballTeamsTab teams={teams} onAddTeam={onAddTeam} onDeleteTeam={onDeleteTeam} />
+          </TabsContent>
+
+          <TabsContent value="players">
+            <BasketballPlayersTab players={players} teams={teams} onAddPlayer={onAddPlayer} onDeletePlayer={onDeletePlayer} />
+          </TabsContent>
+
+          <TabsContent value="scorekeeper">
+            <BasketballScorekeeperTab games={games} teams={teams} onUpdateScore={setEditingGame} />
+          </TabsContent>
         </Tabs>
       </div>
       <BasketballGameDialog game={editingGame} onClose={() => setEditingGame(null)} onSave={onSaveGame} />
