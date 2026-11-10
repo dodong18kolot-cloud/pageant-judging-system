@@ -21,7 +21,7 @@ const Index = () => {
           </div>
           <div>
             <h1 className="text-2xl sm:text-3xl font-black tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-amber-200 via-yellow-300 to-amber-200 font-serif">
-              BANK EVENT PORTAL HUB
+              RURAL BANK OF MEDINA EVENT PORTAL HUB
             </h1>
             <p className="text-xs sm:text-sm text-slate-400">
               Official Corporate Sports & Cultural Events Management System
